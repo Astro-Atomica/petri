@@ -1,0 +1,50 @@
+namespace atlas
+
+pub struct Tile {
+ group: u64
+ world: petri.Point
+ title: str
+ detail: str=""
+}
+
+pub const HEADERS:u64=7
+pub fn group_name(g:u64) -> str {
+ let names=["Field Atlas","Canopy","Fungi","Insects","Reef","Minerals","Bloom"]
+ names[g].clone()
+}
+
+// Each sector starts with its collection. Subsequent rings add one more
+// specimen per sector, so neighboring sites stay roughly equidistant.
+fn seed(group:u64,ordinal:u64) -> petri.Point {
+ let ring=1u64
+ let slot=ordinal
+ while slot>=ring {slot-=ring;ring+=1}
+ let jitter=((ordinal*13+group*7)%19).to_f32()/19.0-0.5
+ let offset=(slot.to_f32()+0.5+jitter*0.32)/ring.to_f32()-0.5
+ let angle=3.141593f32+1.047198*(group.to_f32()-1.0+offset)
+ let radius=203.0f32+(ring.to_f32()-1.0)*163.0+jitter*46.0
+ petri.pt(std.f32.cos(angle)*radius*1.12,std.f32.sin(angle)*radius*0.88)
+}
+
+pub fn tiles() -> Vec<Tile> {
+ let v:Vec<Tile>=[Tile{group:0,world:petri.Point{},title:group_name(0)}]
+ for g in 1u64..HEADERS {
+   v.push(Tile{group:g,world:seed(g,0),title:group_name(g)})
+ }
+ let collections=[
+   "Maidenhair|Cedar|Silver birch|Banyan|Willow|Juniper|Tea tree|Redwood|Black oak|Beech|Ginkgo|Moss|Larch|Alder|Cypress|Sugar maple|Sequoia|Hornbeam|Aspen|Mahogany|Hemlock|Spruce|Elm|Sycamore|Rowan|Walnut",
+   "Morel|Inkcap|Chanterelle|Earthstar|Puffball|Oyster|Coral tooth|Enoki|Birch bolete|Velvet shank|Wood ear|Lion's mane|Porcini|Turkey tail|Shiitake|Parasol|Fly agaric|Milkcap|Truffle|Stinkhorn|Chicken polypore|Reishi|Cauliflower|Honey fungus|Blue oyster|Black trumpet|Fairy ring",
+   "Luna moth|Atlas moth|Firefly|Glasswing|Swallowtail|Moon moth|Orchid bee|Monarch|Leaf insect|Blue morpho|Tiger beetle|Damselfly|Honeybee|Mantis|Lacewing|Cicada|Antlion|Bumblebee|Jewel beetle|Hoverfly|Dragonfly|Stag beetle|Cricket|Ladybird|Earwig|Weevil",
+   "Moon jelly|Sea fan|Anemone|Nautilus|Blue tang|Ribbon eel|Manta ray|Sea star|Lionfish|Moorish idol|Clownfish|Cowrie|Sea slug|Staghorn|Seahorse|Moray|Sun coral|Blue sponge|Sea urchin|Cleaner shrimp|Parrotfish|Comb jelly|Pufferfish|Pipefish|Giant clam|Cuttlefish|Brain coral|Hawksbill",
+   "Amethyst|Quartz|Moonstone|Pyrite|Opal|Fluorite|Tourmaline|Gold|Topaz|Beryl|Ruby|Zircon|Azurite|Malachite|Sulfur|Sunstone|Calcite|Garnet|Hematite|Sapphire|Halite|Diamond|Magnetite|Mica|Galena|Gypsum|Apatite",
+   "Poppy|Cosmos|Lotus|Orchid|Aster|Moonflower|Freesia|Dahlia|Rose|Water lily|Foxglove|Anemone flower|Crocus|Iris|Daisy|Zinnia|Primrose|Sunflower|Buttercup|Magnolia|Lavender|Peony|Marigold|Camellia|Daffodil|Tulip"
+ ]
+ for g in 1u64..HEADERS {
+   let entries=collections[g-1].split("|")
+   for j in 0u64..entries.len() {
+     v.push(Tile{group:g,world:seed(g,j+1),title:entries[j].clone()})
+   }
+ }
+ v[0].detail="${v.len()-HEADERS} specimens"
+ move v
+}

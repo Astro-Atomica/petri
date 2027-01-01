@@ -1,0 +1,115 @@
+namespace atlas
+
+test "overview and camera lens round trip" {
+ let s=board()
+ for x in 0u64..11 {
+   for y in 0u64..7 {
+     let p=petri.pt(x.to_f32()*96.0,y.to_f32()*100.0)
+     assert petri.norm(petri.sub(petri.project(petri.home(p.x,p.y),petri.Point{},1.0),p))<0.01
+   }
+ }
+ assert closest(s.sites,petri.pt(480.0,300.0),NONE)==0
+ assert closest(s.sites,petri.pt(289.0,312.0),NONE)==1
+ assert s.items[closest(s.sites,petri.pt(843.0,466.0),NONE)].title=="Blue tang"
+}
+
+test "hit test and rendered polygons agree throughout the board" {
+ let s=board()
+ for q in ["","moon","reef","xyz"] {
+    search(mut s,q)
+    let _=step(mut s,1.0)
+    for i in 0u64..s.sites.len() {
+       let poly=petri.cell(s.sites,i)
+       if poly.len()<3 || petri.fit(poly,petri.center(poly),1.0)<8.0 {continue}
+       assert closest(s.sites,petri.center(poly),NONE)==i
+    }
+ }
+}
+
+test "find, refine, clear and return to the same view" {
+ let s=board()
+ s.eye=petri.pt(52.0,181.0)
+ s.zoom=1.4
+ search(mut s,"canopy")
+ assert s.count==27
+ search(mut s,"MOON")
+ assert s.count==4
+ search(mut s,"reef")
+ assert s.count==29
+ search(mut s,"zzzz")
+ assert s.count==0
+ reset(mut s)
+ assert s.eye.x==52.0 && s.eye.y==181.0 && s.zoom==1.4
+ assert s.query=="" && !s.typing
+}
+
+test "preview migration, drop directly on a neighbor, undo exactly" {
+ let s=board()
+ let from=petri.pt(846.0,467.0)
+ let to=s.sites[1].p
+ let id=closest(s.sites,from,NONE)
+ let original=s.items[id].world
+ press(mut s,from,false)
+ motion(mut s,to)
+ let _=step(mut s,1.0)
+ assert s.target==1 && s.items[id].group==4
+ assert closest(s.sites,to,NONE)==id
+ release(mut s,to)
+ let _=step(mut s,1.0)
+ assert s.items[id].group==1 && s.history.len()==1
+ assert s.items[1].detail=="27 specimens" && s.items[4].detail=="27 specimens"
+ assert petri.cell(s.sites,id).len()>=3 && petri.cell(s.sites,1).len()>=3
+ undo(mut s)
+ assert s.items[id].group==4 && s.history.len()==0
+ assert s.items[1].detail=="26 specimens" && s.items[4].detail=="28 specimens"
+ assert petri.norm(petri.sub(original,s.items[id].world))==0.0
+}
+
+test "cancel, outside release and pan leave group membership intact" {
+ let s=board()
+ let from=petri.pt(846.0,467.0)
+ press(mut s,from,false)
+ motion(mut s,petri.pt(245.0,250.0))
+ cancel(mut s)
+ release(mut s,petri.pt(245.0,250.0))
+ press(mut s,from,false)
+ release(mut s,petri.pt(-20.0,300.0))
+ press(mut s,from,true)
+ release(mut s,petri.pt(245.0,250.0))
+ assert s.history.len()==0 && s.eye.x>0.0
+}
+
+test "tour reaches a specimen move and undo independent of cadence" {
+ for ms in [16u64,49,121] {
+   let tour=Tour{scene:board(),start:0}
+   let t=0u64
+   let moved=false
+   let restored=false
+   while t<19200 {
+     demo(mut tour,t)
+     let _=step(mut tour.scene,1.0-std.f32.exp(-ms.to_f32()/69.0))
+     if tour.scene.history.len()>0 {
+        let id=tour.scene.history[0].id
+        assert tour.scene.items[id].title=="Maidenhair"
+        assert tour.scene.items[id].group==4
+        moved=true
+     } else if moved {restored=true}
+     t+=ms
+   }
+   assert moved && restored
+ }
+}
+
+test "atlas index and names are consistent" {
+ let s=board()
+ assert s.items.len()==167
+ assert s.items[0].detail=="160 specimens"
+ for g in 0u64..HEADERS {
+   assert s.items[g].title==group_name(g)
+   assert mark(g).len()>0
+ }
+ for i in HEADERS..s.items.len() {
+   assert s.items[i].group>0 && s.items[i].group<HEADERS
+   for j in 0u64..i {assert s.items[i].title!=s.items[j].title}
+ }
+}

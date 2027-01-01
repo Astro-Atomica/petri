@@ -1,0 +1,122 @@
+namespace atlas
+
+@repr(C) @derive(Copy)
+pub struct Startup { version:u32=1,pad:u32=0,callback:u64=0,thread:u32=0,codecs:u32=0 }
+@repr(C) @derive(Copy)
+pub struct BoxF {x:f32,y:f32,w:f32,h:f32}
+@repr(C) @derive(Copy)
+pub struct Encoder {a:u32=0x557cf406,b:u32=0x11d31a04,c:u32=0x0000739a,d:u32=0x2ef31ef8}
+
+pub extern service G {
+ fn start(mut token:u64,opts:Startup,out:u64) -> i32 = "GdiplusStartup"
+ fn stop(token:u64) = "GdiplusShutdown"
+ fn bitmap(w:i32,h:i32,stride:i32,pixel:i32,data:u64,mut bmp:u64) -> i32 = "GdipCreateBitmapFromScan0"
+ fn from_image(bmp:u64,mut g:u64) -> i32 = "GdipGetImageGraphicsContext"
+ fn from_dc(dc:u64,mut g:u64) -> i32 = "GdipCreateFromHDC"
+ fn present(g:u64,bmp:u64,x:i32,y:i32) -> i32 = "GdipDrawImageI"
+ fn dispose(bmp:u64) -> i32 = "GdipDisposeImage"
+ fn save(bmp:u64,@ptr path:[u16],fmt:Encoder,params:u64) -> i32 = "GdipSaveImageToFile"
+ fn end(g:u64) -> i32 = "GdipDeleteGraphics"
+ fn smooth(g:u64,mode:i32) -> i32 = "GdipSetSmoothingMode"
+ fn hint(g:u64,mode:i32) -> i32 = "GdipSetTextRenderingHint"
+ fn stretch(g:u64,x:f32,y:f32,order:i32) -> i32 = "GdipScaleWorldTransform"
+ fn clear(g:u64,c:u32) -> i32 = "GdipGraphicsClear"
+ fn solid(c:u32,mut brush:u64) -> i32 = "GdipCreateSolidFill"
+ fn color(b:u64,c:u32) -> i32 = "GdipSetSolidFillColor"
+ fn del_brush(b:u64) -> i32 = "GdipDeleteBrush"
+ fn polygon(g:u64,b:u64,@ptr points:[petri.Point],len:i32,mode:i32) -> i32 = "GdipFillPolygon"
+ fn ellipse(g:u64,b:u64,x:f32,y:f32,w:f32,h:f32) -> i32 = "GdipFillEllipse"
+ fn family(@ptr name:[u16],collection:u64,mut family:u64) -> i32 = "GdipCreateFontFamilyFromName"
+ fn del_family(f:u64) -> i32 = "GdipDeleteFontFamily"
+ fn font(f:u64,size:f32,style:i32,unit:i32,mut font:u64) -> i32 = "GdipCreateFont"
+ fn del_font(f:u64) -> i32 = "GdipDeleteFont"
+ fn format(flags:i32,lang:u16,mut fmt:u64) -> i32 = "GdipCreateStringFormat"
+ fn align(fmt:u64,a:i32) -> i32 = "GdipSetStringFormatAlign"
+ fn valign(fmt:u64,a:i32) -> i32 = "GdipSetStringFormatLineAlign"
+ fn del_format(fmt:u64) -> i32 = "GdipDeleteStringFormat"
+ fn label(g:u64,@ptr s:[u16],len:i32,font:u64,rect:BoxF,fmt:u64,b:u64) -> i32 = "GdipDrawString"
+ fn measure(g:u64,@ptr s:[u16],len:i32,font:u64,rect:BoxF,fmt:u64,mut r:BoxF,a:u64,b:u64) -> i32 = "GdipMeasureString"
+}
+
+pub fn wide(s:[u8]) -> Vec<u16> {
+ let w:Vec<u16>=[]
+ for b in s {w.push(b.to_u16())}
+ w.push(0)
+ move w
+}
+
+@derive(Copy)
+pub struct Canvas {g:u64=0,bmp:u64=0,brush:u64=0,bold:u64=0,small:u64=0,fmt:u64=0,base:u64=0}
+
+pub fn surface(w:i32,h:i32) -> Canvas needs {G} {
+ let c=Canvas {}
+ let _=G.bitmap(w,h,0,0x000e200b,0,mut c.bmp)
+ let _=G.from_image(c.bmp,mut c.g)
+ let _=G.smooth(c.g,4)
+ let _=G.hint(c.g,4)
+ let _=G.stretch(c.g,w.to_f32()/960.0,h.to_f32()/600.0,0)
+ let _=G.solid(0xff000000,mut c.brush)
+ let _=G.family(wide("Segoe UI"),0,mut c.bold)
+ let _=G.family(wide("Segoe UI"),0,mut c.small)
+ let _=G.format(0x5000,0,mut c.fmt)
+ let _=G.align(c.fmt,1)
+ let _=G.valign(c.fmt,1)
+ let _=G.font(c.bold,50.0,1,2,mut c.base)
+ c
+}
+pub fn free(c:Canvas) needs {G} {
+ let _=G.del_font(c.base)
+ let _=G.del_family(c.bold)
+ let _=G.del_family(c.small)
+ let _=G.del_format(c.fmt)
+ let _=G.del_brush(c.brush)
+ let _=G.end(c.g)
+ let _=G.dispose(c.bmp)
+}
+pub fn width(c:Canvas,s:str) -> f32 needs {G} {
+ let rect=BoxF{x:0.0,y:0.0,w:1000.0,h:200.0}
+ let r=BoxF{x:0.0,y:0.0,w:0.0,h:0.0}
+ let _=G.measure(c.g,wide(s),-1,c.base,rect,c.fmt,mut r,0,0)
+ petri.hi(0.4,r.w/50.0-0.25)
+}
+pub fn label(c:Canvas,p:petri.Point,s:str,size:f32,big:bool,color:u32) needs {G} {
+ if size<4.0 || s.len()==0 {return}
+ let f=0u64
+ let family=if big {c.bold} else {c.small}
+ let style=if big {1i32} else {0i32}
+ let _=G.font(family,size,style,2,mut f)
+ let _=G.color(c.brush,color)
+ let rect=BoxF{x:p.x-500.0,y:p.y-100.0,w:1000.0,h:200.0}
+ let _=G.label(c.g,wide(s),-1,f,rect,c.fmt,c.brush)
+ let _=G.del_font(f)
+}
+pub fn oval(c:Canvas,p:petri.Point,rx:f32,ry:f32,color:u32) needs {G} {
+ let _=G.color(c.brush,color)
+ let _=G.ellipse(c.g,c.brush,p.x-rx,p.y-ry,2.0*rx,2.0*ry)
+}
+pub fn fill(c:Canvas,v:[petri.Point],color:u32) needs {G} {
+ let _=G.color(c.brush,color)
+ let _=G.polygon(c.g,c.brush,v,v.len().to_i32(),0)
+}
+
+// Trim the two incident edges and bridge them with a quadratic arc.
+pub fn rounded(c:Canvas,v:[petri.Point],mid:petri.Point,inset:f32,r:f32,color:u32) needs {G} {
+ let path:Vec<petri.Point>=[]
+ let n=v.len()
+ for i in 0u64..n {
+   let a=v[(i+n-1)%n]
+   let b=v[i]
+   let d=v[(i+1)%n]
+   let u=petri.mix(b,a,petri.lo(0.42,r/petri.hi(0.01,petri.norm(petri.sub(a,b)))))
+   let w=petri.mix(b,d,petri.lo(0.42,r/petri.hi(0.01,petri.norm(petri.sub(d,b)))))
+   for j in 0u64..7 {
+     let t=j.to_f32()/6.0
+     path.push(petri.mix(petri.mix(petri.mix(u,b,t),petri.mix(b,w,t),t),mid,inset))
+   }
+ }
+ fill(c,path,color)
+}
+pub fn pill(c:Canvas,p:petri.Point,w:f32,h:f32,r:f32,color:u32) needs {G} {
+ let v=[petri.pt(p.x-w,p.y-h),petri.pt(p.x+w,p.y-h),petri.pt(p.x+w,p.y+h),petri.pt(p.x-w,p.y+h)]
+ rounded(c,v,p,0.0,r,color)
+}

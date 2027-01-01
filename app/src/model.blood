@@ -1,0 +1,229 @@
+namespace atlas
+
+pub const NONE:u64=99999
+@derive(Copy)
+pub struct Change {id:u64,group:u64,world:petri.Point}
+pub struct Board {
+ items:Vec<Tile>
+ sites:Vec<petri.Site>=[]
+ hits:Vec<bool>=[]
+ count:u64=0
+ cluster:u64=0
+ eye:petri.Point=petri.Point {}
+ zoom:f32=1.0
+ prior:petri.Point=petri.Point {}
+ prior_zoom:f32=1.0
+ query:str=""
+ typing:bool=false
+ down:bool=false
+ moved:bool=false
+ held:u64=99999
+ target:u64=0
+ start:petri.Point=petri.Point {}
+ cursor:petri.Point=petri.Point {}
+ anchor:petri.Point=petri.Point {}
+ history:Vec<Change>=[]
+ notice:str=""
+}
+
+pub fn closest(sites:[petri.Site],p:petri.Point,ignore:u64) -> u64 {
+ let best=NONE
+ let dist=1.0e12f32
+ for i in 0u64..sites.len() {
+   if i==ignore {continue}
+   let d=petri.score(sites[i],p)
+   if d<dist {best=i;dist=d}
+ }
+ best
+}
+
+pub fn search(mut s:Board,q:str) {
+ let key=std.text.ascii_lower_str(q)
+ if s.query=="" {s.prior=s.eye;s.prior_zoom=s.zoom}
+ s.query=q.clone()
+ s.notice=""
+ s.eye=s.prior
+ s.zoom=s.prior_zoom
+ s.count=0
+ s.cluster=0
+ let sum=petri.Point {}
+ for g in 1u64..HEADERS {
+    if key.len()>=2 && std.text.ascii_lower_str(s.items[g].title).starts_with(key) {s.cluster=g}
+ }
+ for i in 0u64..s.items.len() {
+   let tile=s.items[i]
+   let words=std.text.ascii_lower_str("${group_name(tile.group)} ${tile.title}")
+   let hit=key!="" && words.contains(key)
+   s.hits[i]=hit
+   if hit {s.count+=1;sum=petri.add(sum,tile.world)}
+ }
+ if s.count>0 {
+    s.eye=petri.scale(sum,1.0/s.count.to_f32())
+    s.zoom=1.25
+    if s.cluster!=0 {
+       s.eye=petri.mix(s.items[s.cluster].world,s.eye,0.38)
+       s.zoom=1.47
+    }
+ }
+}
+
+pub fn step(mut s:Board,t:f32) -> bool {
+ let goals:Vec<petri.Site>=[]
+ let rank=0u64
+ let dragging=s.moved && s.held!=NONE
+ for i in 0u64..s.items.len() {
+   let p=petri.project(s.items[i].world,s.eye,s.zoom)
+   let w=if i==0 {2400.0f32} else if i<HEADERS {1550.0f32} else {0.0f32}
+   let k=petri.lo(1.0,petri.lo((520.0-petri.mag(p.x-480.0))/180.0,(330.0-petri.mag(p.y-300.0))/110.0))
+   w*=petri.hi(0.0,k)
+   if s.count>0 && s.hits[i] {
+     if s.count<=9 {
+       let grid=[petri.pt(480.0,300.0),petri.pt(255.0,300.0),petri.pt(705.0,300.0),petri.pt(366.0,130.0),petri.pt(590.0,130.0),petri.pt(366.0,465.0),petri.pt(590.0,465.0),petri.pt(808.0,131.0),petri.pt(158.0,445.0)]
+       p=grid[rank]
+       rank+=1
+       w=3800.0
+     } else {w+=600.0}
+   } else if s.count>0 && s.count<=9 {
+     let d=petri.sub(p,petri.pt(480.0,300.0))
+     let f=petri.hi(0.01,petri.norm(petri.pt(d.x/390.0,d.y/260.0)))
+     if f<1.0 {p=petri.add(petri.pt(480.0,300.0),petri.scale(d,1.0/f))}
+     w=0.0
+   }
+   goals.push(petri.Site {p,weight:w})
+ }
+ // Preserve a selectable area even when a drop lands on another seed.
+ for pass in 0u64..3 {
+   for i in 0u64..goals.len() {
+     let a=goals[i].p
+     let spacing=petri.lo(1.0,petri.hi(0.0,petri.lo((505.0-petri.mag(a.x-480.0))/185.0,(320.0-petri.mag(a.y-300.0))/130.0)))
+     if spacing<0.07 {continue}
+     for j in 0u64..i {
+       let d=petri.sub(a,goals[j].p)
+       let radius=spacing*(if j<HEADERS {150.0f32} else {126.0f32})
+       if petri.mag(d.x)>=radius || petri.mag(d.y)>=radius {continue}
+       let r=petri.norm(d)
+       if r<radius {
+          let delta=if r<0.1 {petri.pt(radius*0.46,0.0)} else {petri.scale(d,0.46*(radius-r)/r)}
+          goals[i].p=petri.add(goals[i].p,delta)
+          goals[j].p=petri.sub(goals[j].p,delta)
+       }
+     }
+   }
+ }
+ if dragging {
+   let over=closest(goals,s.cursor,s.held)
+   s.target=s.items[over].group
+   for i in 0u64..goals.len() {
+     if i==s.held {goals[i]=petri.Site {p:s.cursor,weight:1800.0};continue}
+     let d=petri.sub(goals[i].p,s.cursor)
+     let r=petri.norm(d)
+     if r<142.0 {
+       let dir=if r<0.1 {petri.pt(1.0,0.0)} else {petri.scale(d,1.0/r)}
+       goals[i].p=petri.add(goals[i].p,petri.scale(dir,(142.0-r)*0.72))
+     }
+   }
+ }
+ let active=false
+ for i in 0u64..goals.len() {
+   let a=s.sites[i]
+   let b=goals[i]
+   if (dragging && i==s.held) || (petri.norm(petri.sub(a.p,b.p))<0.1 && petri.mag(a.weight-b.weight)<1.0) {
+      s.sites[i]=b
+   } else {
+      s.sites[i]=petri.Site{p:petri.mix(a.p,b.p,t),weight:a.weight+(b.weight-a.weight)*t}
+      active=true
+   }
+ }
+ active
+}
+
+fn recount(mut s:Board) {
+ let counts=[0u64,0,0,0,0,0,0]
+ for i in HEADERS..s.items.len() {counts[s.items[i].group]+=1}
+ for g in 1u64..HEADERS {s.items[g].detail="${counts[g]} specimens"}
+}
+
+pub fn board() -> Board {
+ let items=tiles()
+ let n=items.len()
+ let s=Board{items:move items,sites:Vec.filled(n,petri.Site{p:petri.Point{}}),hits:Vec.filled(n,false)}
+ recount(mut s)
+ let _=step(mut s,1.0)
+ move s
+}
+pub fn reset(mut s:Board) {
+ if s.query!="" {search(mut s,"")} else {s.eye=petri.Point {};s.zoom=1.0}
+ s.typing=false
+ s.notice=""
+}
+pub fn undo(mut s:Board) {
+ if (try s.history.pop()) is .Ok(change) {
+   let id=change.id
+   s.items[id].world=change.world
+   s.items[id].group=change.group
+   recount(mut s)
+   s.eye=change.world
+   let name=s.items[id].title.clone()
+   s.notice="Put $name back in ${group_name(change.group)}."
+ }
+}
+pub fn press(mut s:Board,p:petri.Point,pan:bool) {
+ if !pan && p.y>554.0 && petri.mag(p.x-480.0)<155.0 {s.typing=true;return}
+ if !pan && p.y>545.0 && p.x>889.0 {reset(mut s);return}
+ if !pan && p.x<199.0 && p.y>552.0 {
+    if s.query!="" {reset(mut s)} else if s.history.len()>0 {undo(mut s)} else {search(mut s,"moon")}
+    return
+ }
+ press_tile(mut s,p,pan)
+}
+pub fn press_tile(mut s:Board,p:petri.Point,pan:bool) {
+ s.typing=false
+ s.start=p
+ s.cursor=p
+ s.down=true
+ s.moved=false
+ s.anchor=s.eye
+ let id=closest(s.sites,p,NONE)
+ s.held=if pan || id<HEADERS || s.query!="" {NONE} else {id}
+}
+pub fn motion(mut s:Board,p:petri.Point) {
+ if !s.down {return}
+ if !s.moved && petri.norm(petri.sub(p,s.start))<5.0 {return}
+ s.moved=true
+ s.cursor=petri.pt(petri.limit(p.x-480.0,469.0)+480.0,petri.limit(p.y-300.0,289.0)+300.0)
+ if s.held==NONE {
+   let pos=petri.sub(s.anchor,petri.scale(petri.sub(p,s.start),1.35/s.zoom))
+   s.eye=petri.pt(petri.limit(pos.x,1280.0),petri.limit(pos.y,1010.0))
+ }
+}
+pub fn cancel(mut s:Board) {
+ s.down=false
+ s.moved=false
+ s.held=NONE
+}
+pub fn release(mut s:Board,p:petri.Point) {
+ if !s.down {return}
+ motion(mut s,p)
+ if !s.moved {
+    let i=closest(s.sites,s.start,NONE)
+    if s.query!="" {search(mut s,"")}
+    s.eye=s.items[i].world
+    s.zoom=if i==0 {1.0} else {1.26}
+ } else if s.held!=NONE && p.x>=0.0 && p.x<960.0 && p.y>=0.0 && p.y<600.0 {
+    let _=step(mut s,0.0)
+    let i=s.held
+    let old=s.items[i].group
+    s.history.push(Change{id:i,group:old,world:s.items[i].world})
+    let dest=petri.add(s.eye,petri.scale(petri.home(s.cursor.x,s.cursor.y),1.0/s.zoom))
+    s.items[i].world=dest
+    if s.target!=0 && s.target!=old {
+      s.items[i].group=s.target
+      s.eye=dest
+      recount(mut s)
+    }
+    let name=s.items[i].title.clone()
+    let g=group_name(s.items[i].group)
+    s.notice=if old==s.items[i].group {"Reordered $name."} else {"Moved $name to $g."}
+ }
+ cancel(mut s)
+}

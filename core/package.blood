@@ -1,0 +1,5 @@
+Package {
+ name: "petri"
+ caps: []
+ ffi: Ffi { symbols: ["petri_*"] }
+}

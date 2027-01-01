@@ -1,0 +1,102 @@
+namespace atlas
+
+// One handle per live or tour board. JS owns the scratch buffer, Blood owns the model.
+@export("petri_open")
+pub fn open_board() -> u64 {
+ std.hot.box_new(Tour{scene:board(),start:0})
+}
+@export("petri_close")
+pub fn close_board(h:u64) {std.hot.box_drop<Tour>(h)}
+
+@export("petri_input")
+pub fn board_input(h:u64,op:i32,x:f32,y:f32,text:[u8]) {
+ let t=std.hot.box_take<Tour>(h)
+ let p=petri.pt(x,y)
+ if op==1 || op==2 {press_tile(mut t.scene,p,op==2)}
+ if op==3 {motion(mut t.scene,p)}
+ if op==4 {release(mut t.scene,p)}
+ if op==5 {cancel(mut t.scene)}
+ if op==6 {
+   if t.scene.down {cancel(mut t.scene)} else {reset(mut t.scene)}
+ }
+ if op==7 && !t.scene.down {
+   if t.scene.query!="" {reset(mut t.scene)}
+   undo(mut t.scene)
+ }
+ if op==8 && !t.scene.down {
+    search(mut t.scene,std.text.from_utf8_lossy(text))
+    t.scene.typing=true
+ }
+ if op==10 {t.scene.zoom=1.0}
+ if op==9 {t.scene.zoom=petri.lo(2.8,petri.hi(0.62,t.scene.zoom*x))}
+ std.hot.box_put(h,move t)
+}
+
+fn send(mut buf:[f32],pos:u64,s:[u8]) -> u64 {
+ buf[pos]=s.len().to_f32()
+ for i in 0u64..s.len() {buf[pos+1+i]=s[i].to_f32()}
+ pos+1+s.len()
+}
+
+@export("petri_catalog")
+pub fn catalog(h:u64,mut buf:[f32]) -> u64 {
+ let t=std.hot.box_take<Tour>(h)
+ let n=0u64
+ for g in 0u64..HEADERS {
+   let paths=mark(g)
+   buf[n]=paths.len().to_f32()
+   n+=1
+   for path in paths {
+     buf[n]=path.points.len().to_f32()
+     buf[n+1]=if path.cut {1.0} else {0.0}
+     n+=2
+     for p in path.points {buf[n]=p.x;buf[n+1]=p.y;n+=2}
+   }
+ }
+ for tile in t.scene.items {
+   n=send(mut buf,n,tile.title)
+   n=send(mut buf,n,tile.detail)
+
+ }
+ std.hot.box_put(h,move t)
+ n
+}
+
+// Packed frame: header, two length-prefixed strings, six totals, then
+// [vertex count, group, matches, midpoint x/y, inscribed size, x0, y0, ...].
+fn emit(s:Board,mut buf:[f32]) {
+ buf[1]=s.items.len().to_f32()
+ buf[2]=s.count.to_f32()
+ buf[3]=if s.moved && s.held!=NONE {s.held.to_f32()} else {-1.0}
+ buf[4]=s.target.to_f32()
+ buf[5]=s.cursor.x
+ buf[6]=s.cursor.y
+ buf[7]=s.history.len().to_f32()
+ buf[8]=s.zoom
+ let n=send(mut buf,9,s.query)
+ n=send(mut buf,n,s.notice)
+ for i in 1u64..HEADERS {n=send(mut buf,n,s.items[i].detail)}
+ for i in 0u64..s.sites.len() {
+   let poly=petri.cell(s.sites,i)
+   buf[n]=poly.len().to_f32()
+   buf[n+1]=s.items[i].group.to_f32()
+   buf[n+2]=if s.hits[i] {1.0} else {0.0}
+   if poly.len()>0 {
+     let p=petri.center(poly)
+     buf[n+3]=p.x
+     buf[n+4]=p.y
+     buf[n+5]=petri.fit(poly,p,1.0)
+   }
+   n+=6
+   for v in poly {buf[n]=v.x;buf[n+1]=v.y;n+=2}
+ }
+}
+@export("petri_frame")
+pub fn board_frame(h:u64,dt:f32,ms:i32,mut buf:[f32]) {
+ let t=std.hot.box_take<Tour>(h)
+ if ms>=0 {demo(mut t,ms.to_u64())}
+ let active=step(mut t.scene,1.0-std.f32.exp(-dt/70.0))
+ buf[0]=if active {1.0} else {0.0}
+ emit(t.scene,mut buf)
+ std.hot.box_put(h,move t)
+}

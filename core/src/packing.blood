@@ -1,0 +1,73 @@
+namespace petri
+
+// Split the longer side in proportion to subtree size. Consecutive vertices
+// of a depth-first walk stay close without an all-pairs force simulation.
+fn pack(mut pos:[Point],order:[u64],first:u64,count:u64,origin:Point,size:Point) {
+ if count==1 {
+   let i=order[first]
+   let t=i.to_f32()
+   pos[i]=add(origin,pt(size.x*(0.5+0.15*std.f32.sin(t*2.4)),size.y*(0.5+0.15*std.f32.cos(t*1.7))))
+   return
+ }
+ let left=count/2
+ let ratio=left.to_f32()/count.to_f32()
+ let offset=if size.x>size.y {pt(size.x*ratio,0.0)} else {pt(0.0,size.y*ratio)}
+ let extent=if size.x>size.y {pt(offset.x,size.y)} else {pt(size.x,offset.y)}
+ pack(mut pos,order,first,left,origin,extent)
+ pack(mut pos,order,first+left,count-left,add(origin,offset),sub(size,offset))
+}
+
+// Build undirected adjacency via compact linked lists. Explore iteratively
+// so a chain of any supported length never consumes the native call stack.
+pub fn packed_network(n:u64,edges:[Edge]) -> Vec<Point> {
+ let pos:Vec<Point>=Vec.filled(n,Point{})
+ if n==0 {return move pos}
+ let end=2*edges.len()
+ let head:Vec<u64>=Vec.filled(n,end)
+ let next:Vec<u64>=[]
+ let target:Vec<u64>=[]
+ for edge in edges {
+    next.push(head[edge.source])
+    head[edge.source]=target.len()
+    target.push(edge.target)
+    next.push(head[edge.target])
+    head[edge.target]=target.len()
+    target.push(edge.source)
+ }
+ let seen:Vec<bool>=Vec.filled(n,false)
+ let stack:Vec<u64>=Vec.filled(n+end,0u64)
+ let order:Vec<u64>=[]
+ for root in 0u64..n {
+    if seen[root] {continue}
+    let top=1u64
+    stack[0]=root
+    while top>0 {
+      top-=1
+      let id=stack[top]
+      if seen[id] {continue}
+      seen[id]=true
+      order.push(id)
+      let k=head[id]
+      while k!=end {
+         if !seen[target[k]] {stack[top]=target[k];top+=1}
+         k=next[k]
+      }
+    }
+ }
+ let side=std.f32.sqrt(n.to_f32())
+ pack(mut pos,order,0,n,Point{},pt(side,side))
+ move pos
+}
+
+test "large layout keeps a chain, a cycle, a loop and isolates distinct" {
+ let edges:Vec<Edge>=[]
+ for i in 0u64..9997 {edges.push(Edge{source:i,target:i+1})}
+ edges.push(Edge{source:9997,target:0})
+ edges.push(Edge{source:0,target:0})
+ let p=network(10000,edges)
+ assert p.len()==10000
+ for i in 1u64..10000 {
+   assert norm(sub(p[i-1],p[i]))>0.01
+   assert p[i].x>=0.0 && p[i].x<=100.0 && p[i].y>=0.0 && p[i].y<=100.0
+ }
+}

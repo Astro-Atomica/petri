@@ -1,0 +1,44 @@
+namespace petri
+
+// The host supplies validated dense indices. Output is interleaved x,y.
+@export("petri_layout")
+pub fn layout(mut xy:[f32],indices:[u32],tree:u32) {
+ let pos:Vec<Point>=[]
+ if tree!=0 {
+    let parents:Vec<u64>=[]
+    for i in indices {parents.push(i.to_u64())}
+    pos=forest(parents)
+ } else {
+    let edges:Vec<Edge>=[]
+    for i in 0u64..(indices.len()/2) {
+       edges.push(Edge{source:indices[i*2].to_u64(),target:indices[i*2+1].to_u64()})
+    }
+    pos=network(xy.len()/2,edges)
+ }
+ for i in 0u64..pos.len() {
+    xy[2*i]=pos[i].x
+    xy[2*i+1]=pos[i].y
+ }
+}
+
+// Each polygon is [count, center.x, center.y, label height, x0, y0, ...].
+@export("petri_cells")
+pub fn polygons(xy:[f32],mut buf:[f32],w:f32,h:f32) -> u32 {
+ let sites:Vec<Site>=[]
+ for i in 0u64..(xy.len()/2) {sites.push(Site{p:pt(xy[i*2],xy[i*2+1])})}
+ let k=0u64
+ for i in 0u64..sites.len() {
+    let poly=clipped_cell(sites,i,Point{},pt(w,h))
+    if k+4+poly.len()*2>buf.len() {return 0}
+    buf[k]=poly.len().to_f32()
+    if poly.len()>0 {
+      let c=center(poly)
+      buf[k+1]=c.x
+      buf[k+2]=c.y
+      buf[k+3]=fit(poly,c,2.0)
+    }
+    k+=4
+    for p in poly {buf[k]=p.x;buf[k+1]=p.y;k+=2}
+ }
+ 1
+}

@@ -1,0 +1,21 @@
+Package {
+ name: "atlas"
+ deps: [Dep {name: "petri", allow_ffi: true}]
+ entry: "atlas.main"
+ caps: [.Env, .Stdio]
+ test_caps: [.Env, .Stdio]
+ ffi: Ffi {
+   symbols: [
+     "petri_*", "Gdip*", "CreateWindowExA", "GetDC", "ReleaseDC", "GetClientRect",
+     "PeekMessageA", "DispatchMessageA", "TranslateMessage", "DestroyWindow", "IsWindow",
+     "SetCapture", "ReleaseCapture", "GetTickCount64", "Sleep", "ShowWindow",
+     "SetProcessDPIAware", "GetCapture", "GetKeyState", "LoadCursorA", "PostMessageA",
+     "RegisterClassExA", "GetModuleHandleA", "GetModuleHandleW", "GetProcAddress",
+     "GlobalAlloc", "GlobalFree", "lstrcpyA", "UnregisterClassA", "WaitMessage"
+   ]
+   windows: Link {
+     libs: ["gdiplus","user32","kernel32"]
+     ld_flags: ["-Wl,/SUBSYSTEM:WINDOWS"]
+   }
+ }
+}

@@ -1,0 +1,48 @@
+namespace petri
+
+// DFS preorder stores every subtree in a contiguous interval. Its exclusive
+// end skips a whole branch when listing siblings, even for very deep trees.
+@export("petri_branches")
+pub fn index_branches(parents:[u32],mut ends:[u32],mut leaves:[u32]) {
+ let n=parents.len()
+ for i in 0u64..n {
+   ends[i]=(i+1).to_u32()
+   leaves[i]=0
+ }
+ for back in 0u64..n {
+   let i=n-1-back
+   if leaves[i]==0 {leaves[i]=1}
+   let parent=parents[i].to_u64()
+   if parent!=i {
+     leaves[parent]+=leaves[i]
+     if ends[parent]<ends[i] {ends[parent]=ends[i]}
+   }
+ }
+}
+
+test "branch boundaries and leaf totals stop at the next root" {
+ let ends:Vec<u32>=Vec.filled(6,0u32)
+ let leaves:Vec<u32>=Vec.filled(6,0u32)
+ index_branches([0,0,1,1,0,5],mut ends,mut leaves)
+ assert ends[0]==5 && ends[1]==4 && ends[5]==6
+ assert leaves[0]==3 && leaves[1]==2 && leaves[5]==1
+}
+
+// Edge triples hold dense source, target and direction. Keep the entire
+// induced neighborhood, including cross-links, self-loops and parallel edges.
+@export("petri_neighborhood")
+pub fn neighborhood(edges:[u32],mut visible:[u32],root:u32) {
+ visible[root.to_u64()]=1
+ for i in 0u64..(edges.len()/3) {
+   let a=edges[3*i]
+   let b=edges[3*i+1]
+   if a==root {visible[b.to_u64()]=1}
+   if b==root && edges[3*i+2]==0 {visible[a.to_u64()]=1}
+ }
+}
+
+test "incoming directed edges do not become children" {
+ let flags:Vec<u32>=Vec.filled(4,0u32)
+ neighborhood([1,0,1,2,0,0,0,3,1,0,0,1],mut flags,0)
+ assert flags[0]==1 && flags[1]==0 && flags[2]==1 && flags[3]==1
+}

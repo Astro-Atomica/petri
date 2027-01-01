@@ -1,0 +1,128 @@
+namespace petri
+
+// A tile can reject a site if it loses to the center winner at every
+// corner. The squared distance difference is affine across the rectangle.
+// Reuse one band of candidate indices per recursion depth, across siblings.
+fn bound_tile(mut v:[f32],mut ids:[u32],start:u64,count:u64,x:f32,y:f32,w:f32,h:f32) {
+ let dst=start+v.len()/6
+ let cx=x+w*0.5
+ let cy=y+h*0.5
+ let best=1.0e30f32
+ let winner=0u32
+ let bx=0.0f32
+ let by=0.0f32
+ for i in start..(start+count) {
+   let k=ids[i].to_u64()*6
+   let dx=v[k]-cx
+   let dy=v[k+1]-cy
+   let d=dx*dx+dy*dy
+   if d<best {best=d;bx=dx;by=dy;winner=ids[i]}
+ }
+ let m=0u64
+ for i in start..(start+count) {
+   let k=ids[i].to_u64()*6
+   let dx=v[k]-cx
+   let dy=v[k+1]-cy
+   if dx==bx && dy==by && ids[i]!=winner {continue}
+   if dx*dx+dy*dy-best<=w*mag(dx-bx)+h*mag(dy-by)+0.01 {
+     ids[dst+m]=ids[i]
+     m+=1
+   }
+ }
+ if m<=1 || (w<=68.0 && h<=68.0) {
+   for i in dst..(dst+m) {
+     let k=ids[i].to_u64()*6
+     v[k+2]=lo(v[k+2],x)
+     v[k+3]=lo(v[k+3],y)
+     v[k+4]=hi(v[k+4],x+w)
+     v[k+5]=hi(v[k+5],y+h)
+   }
+   return
+ }
+ let a=w*0.5
+ let b=h*0.5
+ bound_tile(mut v,mut ids,dst,m,x,y,a,b)
+ bound_tile(mut v,mut ids,dst,m,x+a,y,a,b)
+ bound_tile(mut v,mut ids,dst,m,x,y+b,a,b)
+ bound_tile(mut v,mut ids,dst,m,x+a,y+b,a,b)
+}
+
+// Input is normalized camera-relative x,y. The first two output fields
+// are screen coordinates. The remaining fields hold cell bounds or link metrics.
+@export("petri_viewport")
+pub fn viewport(xy:[f32],mut v:[f32],mut ids:[u32],w:f32,h:f32,z:f32,tree_width:f32,bend:f32) {
+ let n=xy.len()/2
+ let space=std.f32.sqrt(w*h/n.to_f32())*z
+ let width=if tree_width>0.0 {lo(space,tree_width)} else {space*0.59}
+ let radius=lo(21.0,hi(3.0,lo(space*0.105,width*0.28)))
+ let label=hi(38.0,lo(162.0,width*0.94))
+ for i in 0u64..n {
+   let k=i*6
+   let dx=xy[i*2]
+   let dy=xy[i*2+1]
+   if bend>0.0 {
+     v[k]=w*(0.5+dx/std.f32.sqrt(1.0+bend*dx*dx))
+     v[k+1]=h*(0.5-dy/std.f32.sqrt(1.0+bend*dy*dy))
+     v[k+2]=w;v[k+3]=h;v[k+4]=-1.0;v[k+5]=-1.0
+     ids[i]=i.to_u32()
+   } else {
+     v[k]=w*(0.5+dx)
+     v[k+1]=h*(0.5-dy)
+     v[k+2]=radius
+     v[k+3]=label
+     if n<400 {
+       for j in 0u64..i {
+         let q=j*6
+         let d=pt(v[k]-v[q],v[k+1]-v[q+1])
+         let r=hi(3.0,norm(d)*0.32)
+         v[k+2]=lo(v[k+2],r)
+         v[q+2]=lo(v[q+2],r)
+       }
+     }
+   }
+ }
+ if bend>0.0 && n>1200 {bound_tile(mut v,mut ids,0,n,0.0,0.0,w,h)}
+}
+
+@export("petri_pick")
+pub fn pick(v:[f32],x:f32,y:f32,cells:u32) -> i32 {
+ let best=1.0e30f32
+ let result= -1i32
+ for i in 0u64..(v.len()/6) {
+   let k=6*i
+   let d=pt(v[k]-x,v[k+1]-y)
+   let r=v[k+2]+6.0
+   let dist=dot(d,d)
+   if dist<best && (cells!=0 || dist<=r*r) {result=i.to_i32();best=dist}
+ }
+ result
+}
+
+@export("petri_unproject")
+pub fn unproject(t:f32,bend:f32) -> f32 {
+ if bend==0.0 {return t}
+ let v=limit(t,0.53)
+ v/std.f32.sqrt(1.0-bend*v*v)
+}
+
+test "link picking respects empty space and cell ties choose first" {
+ let v:Vec<f32>=[10.0,20.0,4.0,0.0,0.0,0.0,50.0,20.0,4.0,0.0,0.0,0.0]
+ assert pick(v,30.0,20.0,0)== -1
+ assert pick(v,30.0,20.0,1)==0
+ assert pick(v,48.0,21.0,0)==1
+}
+
+// Zoom hysteresis keeps the map stable near the normal overview scale.
+@export("petri_zoom_step")
+pub fn zoom_step(before:f32,after:f32) -> i32 {
+ if after>before && after>=1.45 {return 1}
+ if after<before && after<=0.82 {return -1}
+ 0
+}
+
+test "branch thresholds respect direction" {
+ assert zoom_step(1.0,1.2)==0
+ assert zoom_step(1.2,1.5)==1
+ assert zoom_step(1.0,0.8)== -1
+ assert zoom_step(1.8,1.55)==0
+}

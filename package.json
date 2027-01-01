@@ -1,0 +1,29 @@
+{
+  "name": "petri-graph",
+  "version": "0.3.0",
+  "description": "Interactive cell maps and node-link views for graphs and forests, powered by Blood and WebAssembly",
+  "license": "MIT-0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./out/petri.d.mts",
+      "import": "./out/petri.mjs"
+    }
+  },
+  "files": [
+    "out/petri.mjs",
+    "out/petri.d.mts",
+    "licenses/"
+  ],
+  "scripts": {
+    "test": "node --test toolkit/model.test.mjs",
+    "benchmark": "node toolkit/verify.cjs --large --overview --trace",
+    "test:browser": "node toolkit/verify.cjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Astro-Atomica/petri.git"
+  },
+  "homepage": "https://astro-atomica.github.io/petri/",
+  "bugs": "https://github.com/Astro-Atomica/petri/issues"
+}

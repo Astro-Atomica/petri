@@ -1,0 +1,38 @@
+namespace atlas
+
+// Tour runs on a disposable board and uses the normal search and drag handlers.
+pub struct Tour {scene:Board, phase:u64=0, start:u64}
+pub fn demo(mut tour:Tour,ms:u64) {
+ let at=[0u64,1400,2850,3950,4200,4410,4650,6500,7500,7750,7980,8240,10000,11200,14400,16200,17900]
+ while tour.phase<at.len() && ms>=at[tour.phase] {
+   let n=tour.phase
+   tour.phase+=1
+   if n==0 {tour.scene.eye=petri.pt(-475.0,-96.0);tour.scene.zoom=1.15;let _=step(mut tour.scene,1.0)}
+   if n==1 {tour.scene.eye=petri.pt(-230.0,-410.0)}
+   if n==2 || n==7 || n==12 || n==16 {reset(mut tour.scene)}
+   if n>=3 && n<=6 {let q=["m","mo","moo","moon"];search(mut tour.scene,q[n-3])}
+   if n>=8 && n<=11 {let q=["r","re","ree","reef"];search(mut tour.scene,q[n-8])}
+   if n==13 {
+      let id=HEADERS
+      let p=tour.scene.sites[id].p
+      press_tile(mut tour.scene,p,false)
+   }
+   if n==14 {release(mut tour.scene,petri.pt(682.0,300.0))}
+   if n==15 {undo(mut tour.scene)}
+ }
+ tour.scene.typing=tour.scene.query!=""
+ if tour.phase==14 {
+    let t=(ms-at[13]).to_f32()/3200.0
+    let a=t*t*(3.0-2.0*t)
+    let p=petri.mix(tour.scene.start,petri.pt(682.0,300.0),a)
+    motion(mut tour.scene,petri.pt(p.x,p.y-124.0*std.f32.sin(a*3.141593)))
+ }
+}
+
+pub fn paint_tour(c:Canvas,tour:Tour) needs {G} {
+ paint(c,tour.scene)
+ if tour.scene.moved {
+   oval(c,tour.scene.cursor,9.0,9.0,INK)
+   oval(c,tour.scene.cursor,7.0,7.0,PAPER)
+ }
+}

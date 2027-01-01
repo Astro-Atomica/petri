@@ -1,0 +1,109 @@
+namespace petri
+
+@repr(C) @derive(Copy)
+pub struct Point { x: f32 = 0.0, y: f32 = 0.0 }
+
+pub fn pt(x: f32, y: f32) -> Point { Point { x,y } }
+pub fn add(a: Point,b: Point) -> Point { pt(a.x+b.x,a.y+b.y) }
+pub fn sub(a: Point,b: Point) -> Point { pt(a.x-b.x,a.y-b.y) }
+pub fn scale(p: Point,k: f32) -> Point { pt(p.x*k,p.y*k) }
+pub fn dot(a: Point,b: Point) -> f32 { a.x*b.x+a.y*b.y }
+pub fn norm(p: Point) -> f32 { std.f32.sqrt(dot(p,p)) }
+pub fn mix(a: Point,b: Point,t: f32) -> Point { add(a,scale(sub(b,a),t)) }
+pub fn lo(a: f32,b: f32) -> f32 { if a<b {a} else {b} }
+pub fn hi(a: f32,b: f32) -> f32 { if a>b {a} else {b} }
+pub fn limit(x: f32,r: f32) -> f32 { lo(r,hi(-r,x)) }
+pub fn mag(x: f32) -> f32 { if x<0.0 {-x} else {x} }
+
+// Smooth independent compression along each axis, invertible under the pointer.
+pub fn lens(v: f32,r: f32) -> f32 { v/std.f32.sqrt(1.0+v*v/(r*r)) }
+pub fn unbend(x: f32,r: f32) -> f32 {
+ let v=limit(x,r*0.96)
+ v/std.f32.sqrt(1.0-v*v/(r*r))
+}
+pub fn home(x: f32,y: f32) -> Point { pt(unbend(x-480.0,564.0),unbend(y-300.0,350.0)) }
+pub fn project(p: Point,eye: Point,zoom: f32) -> Point {
+ let d=scale(sub(p,eye),zoom)
+ pt(480.0+lens(d.x,564.0),300.0+lens(d.y,350.0))
+}
+
+@derive(Copy)
+pub struct Site { p: Point, weight: f32=0.0 }
+
+pub fn score(s: Site,p: Point) -> f32 {
+ let d=sub(s.p,p)
+ dot(d,d)-s.weight
+}
+
+// Clip against power bisectors. The same distance rule determines hit targets.
+pub fn cell(sites: [Site],id: u64) -> Vec<Point> {
+ clipped_cell(sites,id,pt(-35.0,-35.0),pt(995.0,635.0))
+}
+
+pub fn clipped_cell(sites:[Site],id:u64,minpt:Point,maxpt:Point) -> Vec<Point> {
+ let a=sites[id]
+ let poly: Vec<Point>=[minpt,pt(maxpt.x,minpt.y),maxpt,pt(minpt.x,maxpt.y)]
+ let buf: Vec<Point>=[]
+ // The farthest corner bounds all points of this convex polygon. A more
+ // distant, no heavier site cannot move the boundary into this cell.
+ let radius2=0.0f32
+ for p in poly {let d=sub(p,a.p);radius2=hi(radius2,dot(d,d))}
+ for j in 0u64..sites.len() {
+    if id==j {continue}
+    let b=sites[j]
+    let n=sub(b.p,a.p)
+    if a.weight>=b.weight && dot(n,n)>4.0*radius2 {continue}
+    let h=0.5*(dot(n,add(a.p,b.p))+a.weight-b.weight)
+    if dot(n,n)<0.0001 && a.weight==b.weight {
+      if id>j {return []}
+      continue
+    }
+    let cuts=for p in poly {if dot(p,n)>h {break true}} else {false}
+    if !cuts {continue}
+    let prev=poly[poly.len()-1]
+    let d=dot(prev,n)-h
+    buf.clear()
+    for cur in poly {
+      let e=dot(cur,n)-h
+      if (d>0.0)!=(e>0.0) {buf.push(mix(prev,cur,d/(d-e)))}
+      if e<=0.0 {buf.push(cur)}
+      prev=cur
+      d=e
+    }
+    if buf.len()<3 {return []}
+    radius2=0.0
+    for p in buf {let offset=sub(p,a.p);radius2=hi(radius2,dot(offset,offset))}
+    let tmp=move poly
+    poly=move buf
+    buf=move tmp
+ }
+ move poly
+}
+
+pub fn center(poly: [Point]) -> Point {
+ let sum=Point {}
+ let area=0.0f32
+ let a=poly[poly.len()-1]
+ for b in poly {
+    let c=a.x*b.y-b.x*a.y
+    sum=add(sum,scale(add(a,b),c))
+    area+=c
+    a=b
+ }
+ if mag(area)<0.01 {return poly[0]}
+ scale(sum,1.0/(3.0*area))
+}
+
+// Largest centered box at a given aspect, respecting every slanted edge.
+pub fn fit(poly: [Point],c: Point,aspect: f32) -> f32 {
+ let r=200.0f32
+ let a=poly[poly.len()-1]
+ for b in poly {
+    let d=sub(b,a)
+    let t=sub(c,a)
+    let len=norm(d)
+    if len>0.01 { r=lo(r,(d.x*t.y-d.y*t.x-5.0*len)/(mag(d.x)+aspect*mag(d.y))) }
+    a=b
+ }
+ hi(0.0,2.0*r)
+}

@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Petri · Field Atlas</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2040%2040%22%3E%3Cg%20fill%3D%22%2300ff88%22%3E%3Cellipse%20cx%3D%2220%22%20cy%3D%228%22%20rx%3D%222.8%22%20ry%3D%228%22%20transform%3D%22rotate(0%2020%2020)%20rotate(26%2020%208)%22%2F%3E%3Cellipse%20cx%3D%2220%22%20cy%3D%228%22%20rx%3D%222.8%22%20ry%3D%228%22%20transform%3D%22rotate(45%2020%2020)%20rotate(26%2020%208)%22%2F%3E%3Cellipse%20cx%3D%2220%22%20cy%3D%228%22%20rx%3D%222.8%22%20ry%3D%228%22%20transform%3D%22rotate(90%2020%2020)%20rotate(26%2020%208)%22%2F%3E%3Cellipse%20cx%3D%2220%22%20cy%3D%228%22%20rx%3D%222.8%22%20ry%3D%228%22%20transform%3D%22rotate(135%2020%2020)%20rotate(26%2020%208)%22%2F%3E%3Cellipse%20cx%3D%2220%22%20cy%3D%228%22%20rx%3D%222.8%22%20ry%3D%228%22%20transform%3D%22rotate(180%2020%2020)%20rotate(26%2020%208)%22%2F%3E%3Cellipse%20cx%3D%2220%22%20cy%3D%228%22%20rx%3D%222.8%22%20ry%3D%228%22%20transform%3D%22rotate(225%2020%2020)%20rotate(26%2020%208)%22%2F%3E%3Cellipse%20cx%3D%2220%22%20cy%3D%228%22%20rx%3D%222.8%22%20ry%3D%228%22%20transform%3D%22rotate(270%2020%2020)%20rotate(26%2020%208)%22%2F%3E%3Cellipse%20cx%3D%2220%22%20cy%3D%228%22%20rx%3D%222.8%22%20ry%3D%228%22%20transform%3D%22rotate(315%2020%2020)%20rotate(26%2020%208)%22%2F%3E%3Ccircle%20cx%3D%2220%22%20cy%3D%2220%22%20r%3D%223.5%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"
+    />
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #080e12;
+        --mint: #00ff88;
+        background: var(--ink);
+        color: #edf5f1;
+        font:
+          500 14px "Segoe UI",
+          system-ui,
+          sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        user-select: none;
+        overflow: hidden;
+      }
+      header,
+      footer,
+      button,
+      .brand,
+      .find,
+      nav {
+        display: flex;
+        align-items: center;
+      }
+      header {
+        height: 70px;
+        justify-content: space-between;
+        padding: 0 23px;
+        border-bottom: 1px solid #263035;
+        gap: 14px;
+      }
+      .brand {
+        font-size: 26px;
+        font-weight: 700;
+        letter-spacing: -1.15px;
+        gap: 10px;
+      }
+      .brand svg {
+        width: 34px;
+        height: 34px;
+      }
+      .brand b {
+        font-weight: 650;
+      }
+      .brand span {
+        color: #92a09f;
+        font-size: 14px;
+        font-weight: 500;
+        letter-spacing: 0.2px;
+        border-left: 1px solid #38423f;
+        margin-left: 7px;
+        padding-left: 18px;
+      }
+      .find {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #141d22;
+        border: 1px solid #2c383d;
+        border-radius: 11px;
+        color: #9baaa9;
+        width: clamp(240px, 31vw, 540px);
+        height: 39px;
+        padding: 0 11px;
+        gap: 10px;
+      }
+      .find:focus-within {
+        border-color: var(--mint);
+      }
+      .find svg,
+      button svg {
+        width: 18px;
+        height: 18px;
+        flex: none;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      input,
+      button {
+        color: inherit;
+        font: inherit;
+        border: 0;
+        background: none;
+      }
+      input {
+        outline: none;
+        color: white;
+        min-width: 0;
+        flex: 1;
+        caret-color: var(--mint);
+      }
+      input::placeholder {
+        color: #98a7a9;
+      }
+      kbd {
+        padding: 2px 6px;
+        border: 1px solid #3a484c;
+        border-radius: 5px;
+        font:
+          12px Consolas,
+          monospace;
+      }
+      input:not(:placeholder-shown) + kbd {
+        display: none;
+      }
+      nav {
+        gap: 6px;
+      }
+      button {
+        white-space: nowrap;
+        cursor: pointer;
+        justify-content: center;
+        gap: 7px;
+        height: 37px;
+        min-width: 37px;
+        border-radius: 9px;
+        color: #cfd9d8;
+      }
+      button:hover {
+        background: #202c31;
+      }
+      button:disabled {
+        opacity: 0.32;
+        cursor: default;
+      }
+      button:focus-visible {
+        outline: 2px solid var(--mint);
+        outline-offset: 3px;
+      }
+      #action {
+        padding: 0 16px;
+        background: var(--mint);
+        color: #031e13;
+        font-weight: 650;
+        margin-left: 8px;
+      }
+      #action:hover {
+        background: #60ffa5;
+      }
+      #action svg {
+        fill: currentColor;
+        width: 15px;
+      }
+      #action[aria-pressed="true"] svg {
+        display: none;
+      }
+      main {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        cursor: grab;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      footer {
+        height: 42px;
+        justify-content: space-between;
+        padding: 0 20px;
+        border-top: 1px solid #263035;
+        color: #94a3a6;
+        font-size: 12px;
+        gap: 10px;
+      }
+      footer button {
+        height: 30px;
+        min-width: 30px;
+      }
+      footer nav {
+        gap: 1px;
+      }
+      footer svg {
+        width: 15px;
+      }
+      #status {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        color: #ccdad9;
+      }
+      #status::before {
+        content: "";
+        width: 7px;
+        height: 7px;
+        background: var(--mint);
+        border-radius: 50%;
+      }
+      #meter,
+      #dest {
+        position: absolute;
+        padding: 9px 13px;
+        border-radius: 9px;
+        pointer-events: none;
+      }
+      #meter {
+        top: 10px;
+        right: 12px;
+        background: #0b0a10ed;
+        white-space: pre;
+        font:
+          600 13px/1.5 Consolas,
+          monospace;
+      }
+      #dest {
+        font-weight: 650;
+        transform: translate(-50%, -50%);
+        border: 2px solid var(--ink);
+      }
+      #problem {
+        position: absolute;
+        top: 40%;
+        width: 100%;
+        text-align: center;
+      }
+      @media (max-width: 860px) {
+        .brand span,
+        footer span {
+          display: none;
+        }
+        .find {
+          position: static;
+          transform: none;
+          flex: 1;
+          max-width: 330px;
+        }
+        header {
+          height: 60px;
+          padding: 0 12px;
+        }
+        .brand {
+          font-size: 22px;
+        }
+      }
+      @media (max-width: 600px) {
+        header {
+          gap: 6px;
+          padding: 0 8px;
+        }
+        kbd,
+        .brand b,
+        #undo {
+          display: none;
+        }
+        .brand svg {
+          width: 28px;
+        }
+        .find {
+          width: auto;
+          gap: 5px;
+          padding: 0 7px;
+        }
+        input {
+          font-size: 16px;
+        }
+        #action {
+          margin: 0;
+          padding: 0 9px;
+          font-size: 12px;
+          gap: 4px;
+        }
+        nav {
+          gap: 1px;
+        }
+        footer {
+          padding: 0 10px;
+        }
+        .find svg {
+          width: 15px;
+        }
+        #action svg {
+          display: none;
+        }
+        #undo:not(:disabled) {
+          display: flex;
+          min-width: 27px;
+        }
+        #back {
+          min-width: 28px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+          <g fill="#00ff88">
+            <ellipse cx="20" cy="8" rx="2.8" ry="8" transform="rotate(0 20 20) rotate(26 20 8)" />
+            <ellipse cx="20" cy="8" rx="2.8" ry="8" transform="rotate(45 20 20) rotate(26 20 8)" />
+            <ellipse cx="20" cy="8" rx="2.8" ry="8" transform="rotate(90 20 20) rotate(26 20 8)" />
+            <ellipse cx="20" cy="8" rx="2.8" ry="8" transform="rotate(135 20 20) rotate(26 20 8)" />
+            <ellipse cx="20" cy="8" rx="2.8" ry="8" transform="rotate(180 20 20) rotate(26 20 8)" />
+            <ellipse cx="20" cy="8" rx="2.8" ry="8" transform="rotate(225 20 20) rotate(26 20 8)" />
+            <ellipse cx="20" cy="8" rx="2.8" ry="8" transform="rotate(270 20 20) rotate(26 20 8)" />
+            <ellipse cx="20" cy="8" rx="2.8" ry="8" transform="rotate(315 20 20) rotate(26 20 8)" />
+            <circle cx="20" cy="20" r="3.5" />
+          </g></svg
+        ><b>Petri</b><span>Field Atlas</span>
+      </div>
+      <label class="find"
+        ><svg viewBox="0 0 24 24">
+          <circle cx="10" cy="10" r="7" />
+          <path d="m15 15 6 6" /></svg
+        ><input
+          type="search"
+          id="search"
+          aria-label="Search specimens"
+          maxlength="32"
+          placeholder="Search specimens"
+          spellcheck="false"
+          autocomplete="off"
+        /><kbd>/</kbd></label
+      >
+      <nav aria-label="Board controls">
+        <button id="undo" aria-label="Undo move" title="Undo move (Ctrl+Z)" disabled>
+          <svg viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M4 11h11a6 6 0 0 1 6 6v2" /></svg>
+        </button>
+        <button id="back" aria-label="Reset view" title="Reset view (Esc)">
+          <svg viewBox="0 0 24 24">
+            <path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5" />
+            <circle cx="12" cy="12" r="3.3" />
+          </svg>
+        </button>
+        <button id="action" title="Play or stop tour (F2)" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M6 4v16l14-8z" /></svg><span>Play tour</span>
+        </button>
+      </nav>
+    </header>
+    <main>
+      <canvas
+        aria-label="Field Atlas. Click to focus, right-drag to pan, drag a specimen to move it. F2 for tour, F3 for frame rate."
+      ></canvas>
+      <output id="dest" hidden></output><output id="meter" hidden></output>
+      <div id="problem" role="alert"></div>
+    </main>
+    <footer>
+      <output id="status" aria-live="polite"></output>
+      <span>Click to focus　·　Right-drag to pan　·　Drag a specimen to move</span>
+      <nav aria-label="Zoom controls">
+        <button id="minus" aria-label="Zoom out">
+          <svg viewBox="0 0 20 20"><path d="M3 10h14" /></svg>
+        </button>
+        <button id="scale" aria-label="Reset zoom">100%</button>
+        <button id="plus" aria-label="Zoom in">
+          <svg viewBox="0 0 20 20"><path d="M3 10h14M10 3v14" /></svg>
+        </button>
+      </nav>
+    </footer>
+    <script>
+      "use strict";
+      const wasm = "WASM_BASE64";
+      (async function start() {
+        const { instance } = await WebAssembly.instantiate(
+          Uint8Array.from(atob(wasm), (c) => c.charCodeAt(0)),
+        );
+        const api = instance.exports;
+        api.__wasm_call_ctors?.();
+        // RENDERER
+        // INPUT
+      })().catch((error) => {
+        document.querySelector("#problem").textContent = "Could not load Petri. " + error.message;
+        console.error(error);
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,86 @@
+namespace petri
+
+@derive(Copy)
+pub struct Edge { source:u64, target:u64 }
+
+// DFS preorder. A root points to itself. Each leaf gets one horizontal slot.
+pub fn forest(parents:[u64]) -> Vec<Point> {
+ let n=parents.len()
+ let pos:Vec<Point>=Vec.filled(n,Point{})
+ let widths:Vec<f32>=Vec.filled(n,0.0)
+ let cursor:Vec<f32>=Vec.filled(n,0.0)
+ for back in 0u64..n {
+   let i=n-1-back
+   let parent=parents[i]
+   assert parent<=i
+   widths[i]=hi(widths[i],1.0)
+   if parent!=i { widths[parent]+=widths[i] }
+ }
+ let start=0.0f32
+ for i in 0u64..n {
+   let parent=parents[i]
+   if parent==i {
+     cursor[i]=start
+     start+=widths[i]+0.5
+   } else {
+     cursor[i]=cursor[parent]
+     cursor[parent]+=widths[i]
+     pos[i].y=pos[parent].y+1.25
+   }
+   pos[i].x=cursor[i]+widths[i]*0.5
+ }
+ move pos
+}
+
+// Deterministic spring layout. Edges attract in either direction. Direction
+// belongs to the diagram, so cycles and loops need no special ordering.
+pub fn network(n:u64,edges:[Edge]) -> Vec<Point> {
+ if n>1200 {return packed_network(n,edges)}
+ let pos:Vec<Point>=[]
+ let force:Vec<Point>=Vec.filled(n,Point{})
+ for i in 0u64..n {
+    let angle=i.to_f32()*2.3999632
+    pos.push(scale(pt(std.f32.cos(angle),std.f32.sin(angle)),std.f32.sqrt(i.to_f32())))
+ }
+ let steps=if n>500 {32u64} else {110u64}
+ for step in 0u64..steps {
+   for i in 0u64..n {
+     force[i]=scale(pos[i],-0.12)
+     for j in 0u64..i {
+       let d=sub(pos[i],pos[j])
+       let f=scale(d,1.0/hi(0.0001,dot(d,d)))
+       force[i]=add(force[i],f)
+       force[j]=sub(force[j],f)
+     }
+   }
+   for edge in edges {
+     let a=edge.source
+     let b=edge.target
+     let d=sub(pos[b],pos[a])
+     let f=scale(d,norm(d)*0.42)
+     force[a]=add(force[a],f)
+     force[b]=sub(force[b],f)
+   }
+   let cap=0.65*(1.0-step.to_f32()/steps.to_f32())
+   for i in 0u64..n {
+     pos[i]=add(pos[i],scale(force[i],lo(0.18,cap/hi(0.001,norm(force[i])))))
+   }
+ }
+ move pos
+}
+
+test "forest centers parents over leaves and separates roots" {
+ let p=forest([0,0,0,2,2,5])
+ assert p[0].x==1.5 && p[2].x==2.0
+ assert p[1].y==p[2].y && p[3].y>p[2].y
+ assert p[5].x>p[4].x && p[5].y==0.0
+}
+
+test "network keeps cycles, self loops and isolated points finite" {
+ let p=network(4,[Edge{source:0,target:1},Edge{source:1,target:2},Edge{source:2,target:0},Edge{source:2,target:2}])
+ assert p.len()==4
+ for i in 0u64..4 {
+    assert norm(p[i])<100.0
+    for j in 0u64..i {assert norm(sub(p[i],p[j]))>0.1}
+ }
+}

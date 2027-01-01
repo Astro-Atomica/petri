@@ -1,0 +1,75 @@
+namespace atlas
+
+pub const INK:u32=0xff090e14
+pub const PAPER:u32=0xfff2f6f5
+pub fn accent(group:u64) -> u32 {
+ let colors=[0xff00ff88u32,0xff8fe5ad,0xffffbc6d,0xffc2a4ff,0xff64dafa,0xffff8e79,0xffff9fc8]
+ colors[group]
+}
+pub fn shade(group:u64) -> u32 {
+ let colors=[0xff0f2720u32,0xff15342b,0xff392a1d,0xff292140,0xff0e3041,0xff3a2123,0xff361f32]
+ colors[group]
+}
+
+fn emblem(c:Canvas,id:u64,p:petri.Point,r:f32,fg:u32,bg:u32) needs {G} {
+ for path in mark(id) {
+   let v:Vec<petri.Point>=[]
+   for q in path.points {v.push(petri.add(p,petri.scale(q,r)))}
+   fill(c,v,if path.cut {bg} else {fg})
+ }
+}
+fn caption(c:Canvas,p:petri.Point,s:str,h:f32,w:f32,ink:u32) needs {G} {
+ label(c,p,s,petri.lo(h,w/petri.hi(1.0,s.len().to_f32()*0.54)),false,ink)
+}
+fn specimen(c:Canvas,s:Board,i:u64) needs {G} {
+ let v=petri.cell(s.sites,i)
+ if v.len()<3 {return}
+ let p=petri.center(v)
+ let k=petri.fit(v,p,1.0)
+ let t=s.items[i]
+ let head=i<HEADERS
+ let color=accent(t.group)
+ let bg=if head {color} else {shade(t.group)}
+ let fg=if head {INK} else {color}
+ let gap=petri.lo(0.24,3.2/petri.hi(12.0,k))
+ let radius=petri.lo(25.0,k*0.25+3.0)
+ if !head {rounded(c,v,p,gap*0.61,radius,0x66ffffff & color)}
+ rounded(c,v,p,gap,radius,bg)
+ if k>=12.0 {
+   let span=petri.fit(v,p,2.7)*2.7
+   let fs=petri.lo(span/width(c,t.title),if head {petri.lo(29.0,k*0.226)} else {petri.lo(17.0,k*0.23)})
+   if head && k>37.0 {
+     emblem(c,i,petri.pt(p.x,p.y-0.237*k),k*0.163,fg,bg)
+     label(c,petri.pt(p.x,p.y+0.102*k),t.title,fs,true,fg)
+     label(c,petri.pt(p.x,p.y+0.326*k),t.detail,petri.lo(k*0.103,12.0),false,fg)
+   } else {
+     if k>39.0 {oval(c,petri.pt(p.x,p.y-0.19*k),2.7,2.7,fg)}
+     label(c,petri.pt(p.x,p.y+if k>39.0 {0.085*k} else {0.0}),t.title,fs,true,fg)
+   }
+ }
+ if s.query!="" && !s.hits[i] {rounded(c,v,p,0.0,radius,0xba090e14)}
+}
+pub fn paint(c:Canvas,s:Board) needs {G} {
+ let _=G.clear(c.g,INK)
+ for i in 0u64..s.items.len() {specimen(c,s,i)}
+ let bar=petri.pt(480.0,574.0)
+ pill(c,bar,154.0,21.0,16.0,if s.typing {accent(0)} else {0xff4d5966})
+ pill(c,bar,152.0,19.0,15.0,INK)
+ let query=if s.query=="" {"Search the atlas"} else {s.query.clone()}
+ caption(c,bar,query,13.0,255.0,PAPER)
+ pill(c,petri.pt(918.0,574.0),33.0,20.0,15.0,INK)
+ label(c,petri.pt(918.0,574.0),"Back",12.0,true,PAPER)
+ let pos=petri.pt(102.0,574.0)
+ pill(c,pos,96.0,20.0,15.0,INK)
+ let info=if s.query!="" {"${s.count} results"} else if s.history.len()>0 {"Undo move"} else {"Find moon specimens"}
+ caption(c,pos,info,12.0,178.0,accent(0))
+ if s.notice!="" && s.query=="" {
+   pill(c,petri.pt(480.0,530.0),162.0,15.0,10.0,INK)
+   caption(c,petri.pt(480.0,530.0),s.notice,12.0,303.0,PAPER)
+ }
+ if s.held!=NONE && s.moved && s.target!=0 && s.target!=s.items[s.held].group {
+   let badge=petri.pt(petri.hi(73.0,petri.lo(887.0,s.cursor.x)),petri.hi(19.0,s.cursor.y-71.0))
+   pill(c,badge,70.0,15.0,12.0,accent(s.target))
+   label(c,badge,"Move to ${group_name(s.target)}",11.0,true,INK)
+ }
+}

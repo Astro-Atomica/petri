@@ -1,0 +1,30 @@
+name: Check Petri
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install verified Blood toolchain
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP blood.zip
+          $dest = Join-Path $env:RUNNER_TEMP blood
+          Invoke-WebRequest https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-windows-x86_64.zip -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ne '096ab95093b94792736121437f43f5eed7a240d14030196c126db79dd1f6aa0b') { throw 'Compiler checksum mismatch' }
+          Expand-Archive $zip $dest
+          $compiler = Get-ChildItem $dest -Recurse -Filter blood.exe | Select-Object -First 1
+          $compiler.DirectoryName >> $env:GITHUB_PATH
+      - name: Lint, test and smoke-test Windows build
+        run: ./build.ps1
+      - name: Build browser toolkit and examples
+        run: ./build-web.ps1
+      - run: npm test
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.64.1
+      - run: node toolkit/verify.cjs

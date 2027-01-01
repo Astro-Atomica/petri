@@ -1,0 +1,258 @@
+namespace atlas
+
+@repr(C) @derive(Copy)
+pub struct Msg { hwnd:u64=0, code:u32=0,pad:u32=0,w:u64=0,l:u64=0,time:u32=0,x:i32=0,y:i32=0,private_data:u32=0 }
+@repr(C) @derive(Copy)
+pub struct Rect {x:i32=0,y:i32=0,w:i32=0,h:i32=0}
+@repr(C)
+pub struct Class {
+ size:u32=80,style:u32=3,proc:u64,cls:i32=0,win:i32=0,instance:u64,
+ icon:u64=0,cursor:u64,bg:u64=0,menu:u64=0,name:u64,sm:u64=0
+}
+pub extern service Win {
+ fn dpi() -> i32 = "SetProcessDPIAware"
+ fn instance(name:u64) -> u64 = "GetModuleHandleW"
+ fn module(name:std.ffi.CStr) -> u64 = "GetModuleHandleA"
+ fn proc(mod:u64,name:std.ffi.CStr) -> u64 = "GetProcAddress"
+ fn alloc(mode:u32,size:u64) -> u64 = "GlobalAlloc"
+ fn free(ptr:u64) -> u64 = "GlobalFree"
+ fn copy(ptr:u64,name:std.ffi.CStr) -> u64 = "lstrcpyA"
+ fn register(w:Class) -> u16 = "RegisterClassExA"
+ fn unregister(name:std.ffi.CStr,inst:u64) -> i32 = "UnregisterClassA"
+ fn create(ex:u32,cls:std.ffi.CStr,title:std.ffi.CStr,style:u32,x:i32,y:i32,w:i32,h:i32,parent:u64,menu:u64,inst:u64,param:u64) -> u64 = "CreateWindowExA"
+ fn cursor(inst:u64,id:u64) -> u64 = "LoadCursorA"
+ fn show(hwnd:u64,cmd:i32) -> i32 = "ShowWindow"
+ fn destroy(hwnd:u64) -> i32 = "DestroyWindow"
+ fn valid(hwnd:u64) -> i32 = "IsWindow"
+ fn dc(hwnd:u64) -> u64 = "GetDC"
+ fn release_dc(hwnd:u64,dc:u64) -> i32 = "ReleaseDC"
+ fn client(hwnd:u64,mut rect:Rect) -> i32 = "GetClientRect"
+ fn peek(mut msg:Msg,h:u64,a:u32,b:u32,remove:u32) -> i32 = "PeekMessageA"
+ fn translate(m:Msg) -> i32 = "TranslateMessage"
+ fn dispatch(m:Msg) -> i64 = "DispatchMessageA"
+ fn wait() -> i32 = "WaitMessage"
+ fn capture(hwnd:u64) -> u64 = "SetCapture"
+ fn current() -> u64 = "GetCapture"
+ fn release() -> i32 = "ReleaseCapture"
+ fn key(k:i32) -> i16 = "GetKeyState"
+ fn post(hwnd:u64,msg:u32,w:u64,l:u64) -> i32 = "PostMessageA"
+ fn now() -> u64 = "GetTickCount64"
+ fn sleep(ms:u32) = "Sleep"
+}
+
+fn signed(x:u64) -> i32 {
+ let n=(x & 65535).to_i32()
+ if n>32767 {n-65536} else {n}
+}
+fn character(mut s:Board,key:u64) {
+ let q=s.query.clone()
+ if key==13 {s.typing=false;return}
+ if key==8 && q.len()>0 {
+    search(mut s,std.text.from_utf8_lossy(std.bytes.of_str(q)[0..q.len()-1]))
+ } else if key>=32 && key<=126 && q.len()<32 {
+    std.text.push_ascii(mut q,std.text.Ascii(key.to_u8()))
+    search(mut s,q)
+ }
+ s.typing=true
+}
+fn present(c:Canvas,h:u64) needs {Win,G} {
+ let dc=Win.dc(h)
+ let g=0u64
+ let _=G.from_dc(dc,mut g)
+ let _=G.present(g,c.bmp,0,0)
+ let _=G.end(g)
+ let _=Win.release_dc(h,dc)
+}
+
+fn run(h:u64,smoke:bool) -> u8 needs {Win,G} {
+ let s=board()
+ let c=Canvas {}
+ let w=0i32
+ let height=0i32
+ let m=Msg {}
+ let active=true
+ let last=Win.now()
+ let start=last
+ let stage=0u64
+ let tour=Tour{scene:board(),start:0}
+ let playing=false
+ while Win.valid(h)!=0 {
+   let rect=Rect {}
+   let _=Win.client(h,mut rect)
+   if rect.w>0 && rect.h>0 && (rect.w!=w || rect.h!=height) {
+     if c.bmp!=0 {free(c)}
+     w=rect.w
+     height=rect.h
+     c=surface(w,height)
+     if c.g==0 || c.base==0 {free(c);return 3}
+     active=true
+   }
+   while Win.peek(mut m,0,0,0,1)!=0 {
+     if m.code==16 || m.code==18 {if c.bmp!=0 {free(c)};return 0}
+     let p=petri.pt(signed(m.l).to_f32()*960.0/petri.hi(1.0,w.to_f32()),signed(m.l>>16).to_f32()*600.0/petri.hi(1.0,height.to_f32()))
+     if m.code==256 && m.w==113 && !s.down && (m.l & 0x40000000)==0 {
+       playing= !playing
+       tour=Tour{scene:board(),start:Win.now()}
+       active=true
+       continue
+     }
+     if playing && (m.code==256 || m.code==513 || m.code==516 || m.code==519 || m.code==522) {
+       playing=false
+       active=true
+       continue
+     }
+     if m.code==513 || m.code==516 || m.code==519 {
+       press(mut s,p,m.code!=513 || Win.key(16)<0)
+       if s.down {let _=Win.capture(h)}
+       active=true
+     } else if m.code==512 && s.down {
+       motion(mut s,p)
+       active=true
+     } else if m.code==514 || m.code==517 || m.code==520 {
+       if s.down {release(mut s,p);let _=Win.release()}
+       active=true
+     } else if m.code==522 {
+       let factor=std.f32.exp(signed(m.w>>16).to_f32()*0.0012)
+       s.zoom=petri.hi(0.62,petri.lo(2.8,s.zoom*factor))
+       active=true
+     } else if m.code==256 {
+       if m.w==27 {
+          if s.down {cancel(mut s);let _=Win.release()} else {reset(mut s)}
+       } else if m.w==90 && Win.key(17)<0 && !s.down {
+          if s.query!="" {reset(mut s)}
+          undo(mut s)
+       }
+       active=true
+     } else if m.code==258 && !s.down && m.w!=27 {
+       character(mut s,m.w)
+       active=true
+     } else if m.code==15 || m.code==5 {active=true}
+     let _=Win.translate(m)
+     let _=Win.dispatch(m)
+   }
+   if s.down && Win.current()!=h {cancel(mut s);active=true}
+   let now=Win.now()
+   if playing && now-tour.start>19200 {playing=false;active=true}
+   if playing && c.g!=0 {
+     demo(mut tour,now-tour.start)
+     let _=step(mut tour.scene,1.0-std.f32.exp(-petri.lo(60.0,petri.hi(4.0,(now-last).to_f32()))/69.0))
+     last=now
+     paint_tour(c,tour)
+     present(c,h)
+     active=true
+   } else if active && c.g!=0 {
+     let dt=petri.lo(45.0,petri.hi(4.0,(now-last).to_f32()))
+     last=now
+     active=step(mut s,1.0-std.f32.exp(-dt/72.0))
+     paint(c,s)
+     present(c,h)
+   }
+   if smoke {
+     if stage==0 {let _=Win.post(h,258,108,0)}
+     if stage==1 {
+       if s.query!="l" {free(c);return 5}
+       let _=Win.post(h,256,27,0)
+     }
+     if stage==2 {
+       if s.query!="" {free(c);return 6}
+       let a=(w.to_u64()*846/960) | ((height.to_u64()*467/600)<<16)
+       let b=(w.to_u64()*146/960) | ((height.to_u64()*270/600)<<16)
+       let _=Win.post(h,513,1,a)
+       let _=Win.post(h,512,1,b)
+       let _=Win.post(h,514,0,b)
+     }
+     if stage==3 {
+       if s.history.len()!=1 || s.items[s.history[0].id].group!=1 {free(c);return 8}
+       let _=Win.post(h,16,0,0)
+     }
+     stage+=1
+     if now-start>3000 {free(c);return 7}
+   } else if active {Win.sleep(1)} else {let _=Win.wait()}
+ }
+ if c.bmp!=0 {free(c)}
+ 0
+}
+fn desktop(smoke:bool) -> u8 needs {Win,G} {
+ let _=Win.dpi()
+ let name=c"PetriBoard"
+ let buf=Win.alloc(0,32)
+ if buf==0 {return 1}
+ defer {let _=Win.free(buf)}
+ let _=Win.copy(buf,name)
+ let instance=Win.instance(0)
+ let proc=Win.proc(Win.module(c"user32.dll"),c"DefWindowProcA")
+ let cls=Class{proc,instance,cursor:Win.cursor(0,32649),name:buf}
+ if proc==0 || Win.register(cls)==0 {return 2}
+ defer {let _=Win.unregister(name,instance)}
+ let h=Win.create(0,name,c"Petri",0xcf0000,-2147483648,-2147483648,1168,761,0,0,instance,0)
+ if h==0 {return 4}
+ if !smoke {let _=Win.show(h,5)}
+ let code=run(h,smoke)
+ let _=Win.destroy(h)
+ code
+}
+fn frames() -> u8 needs {G} {
+ let c=surface(1152,720)
+ defer free(c)
+ let tour=Tour{scene:board(),start:0}
+ for i in 0u64..576 {
+   demo(mut tour,i*1000/30)
+   let _=step(mut tour.scene,0.383)
+   paint_tour(c,tour)
+   if G.save(c.bmp,wide("frame-$i.png"),Encoder{},0)!=0 {return 9}
+ }
+ 0
+}
+fn snapshot(args:[str]) -> u8 needs {G} {
+ let c=surface(960,600)
+ defer free(c)
+ let s=board()
+ if args.len()>1 {
+   if args[1]=="tour" {
+     let tour=Tour{scene:board(),start:0}
+     for i in 0u64..193 {
+       demo(mut tour,i*100)
+       let _=step(mut tour.scene,0.76)
+       if i==2 || i==29 || i==45 || i==61 || i==82 || i==112 || i==136 || i==148 || i==158 || i==181 {
+          paint_tour(c,tour)
+          if G.save(c.bmp,wide("tour-$i.png"),Encoder{},0)!=0 {return 9}
+       }
+     }
+     return 0
+   } else if args[1]=="drag" || args[1]=="drop" {
+     press(mut s,petri.pt(846.0,467.0),false)
+     motion(mut s,petri.pt(146.0,270.0))
+     if args[1]=="drop" {release(mut s,petri.pt(146.0,270.0))}
+   } else {search(mut s,args[1])}
+ }
+ let _=step(mut s,1.0)
+ paint(c,s)
+ if G.save(c.bmp,wide("Petri.png"),Encoder{},0)!=0 {return 9}
+ 0
+}
+fn bench() -> u8 needs {Win,G,std.sys.Stdio} {
+ let c=surface(1152,720)
+ defer free(c)
+ let s=board()
+ let start=Win.now()
+ for i in 0u64..80 {
+   s.eye=petri.pt(i.to_f32()*4.0,i.to_f32()*2.0)
+   let _=step(mut s,0.26)
+   paint(c,s)
+ }
+ let elapsed=Win.now()-start
+ let .Ok(_) = try std.sys.Stdio.write_out("80 offscreen frames in $elapsed ms\n") else {return 10}
+ 0
+}
+pub fn main() -> u8 needs {std.sys.Env,std.sys.Stdio} {
+ provide {Win,G} {
+   let token=0u64
+   if G.start(mut token,Startup{},0)!=0 {return 1u8}
+   defer G.stop(token)
+   let args=std.os.args()
+   if args.len()>0 && args[0]=="--frames" {return frames()}
+   if args.len()>0 && args[0]=="--snapshot" {return snapshot(args)}
+   if args.len()>0 && args[0]=="--bench" {return bench()}
+   desktop(args.len()>0 && args[0]=="--smoke")
+ }
+}
