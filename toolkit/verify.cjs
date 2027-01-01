@@ -22,6 +22,12 @@ async function main() {
     await page.goto(pathToFileURL(out("Petri-Toolkit.html")).href);
     await page.waitForSelector("canvas");
     assert.equal(await page.innerText("#stats"), "32 nodes · 39 edges");
+    await page.selectOption("#theme", "blood");
+    await page.selectOption("#shading", "center");
+    await page.selectOption("#theme", "glow");
+    assert.equal(await page.inputValue("#shading"), "center");
+    await page.selectOption("#theme", "classic");
+    await page.selectOption("#shading", "flat");
     await page.mouse.click(960, 530);
     await page.waitForSelector("#info");
     const focus = await page.innerText("#name");
@@ -283,6 +289,29 @@ async function main() {
         return passed;
       });
       assert.equal(checks, 10000, "Incorrect Voronoi ownership at cell centers");
+      // Sample a site well away from the middle throughout the animation.
+      await page.evaluate(async () => {
+        const canvas = document.querySelector("canvas"),
+          ctx = canvas.getContext("2d");
+        const lens = (i) => {
+          const t = (i / 99 - 0.5) * 1.12;
+          return 0.5 + t / Math.sqrt(1 + 0.84 * t * t);
+        };
+        const x = Math.floor(canvas.width * lens(78)),
+          y = Math.floor(canvas.height * lens(33));
+        const pixel = () => ctx.getImageData(x, y, 1, 1).data.join();
+        const owner = pixel();
+        const rect = canvas.getBoundingClientRect();
+        for (const deltaY of [-290, 290]) {
+          canvas.dispatchEvent(
+            new WheelEvent("wheel", { deltaY, clientX: rect.left + x, clientY: rect.top + y }),
+          );
+          for (let i = 0; i < 15; i++) {
+            await new Promise(requestAnimationFrame);
+            if (pixel() !== owner) throw Error("Wheel zoom moved the cell under the cursor");
+          }
+        }
+      });
       await page.evaluate(() => {
         app.destroy();
         app = createPetri(document.body);
@@ -311,6 +340,21 @@ async function main() {
     assert.equal(summary.nodeCount, count);
     assert.equal(summary.edgeCount, large && !tree ? 12499 : count - 1);
     console.log(summary);
+    if (large) {
+      await page.evaluate(() => app.focus(0));
+      await page.waitForTimeout(1000);
+      await page.mouse.move(960, 540);
+      await page.mouse.wheel(0, -260);
+      await page.waitForFunction(() => app.getState().scope === 0);
+      await page.waitForTimeout(420);
+      await page.mouse.wheel(0, 260);
+      await page.waitForFunction(() => app.getState().scope === null);
+      const restored = await page.evaluate(() => app.getState());
+      assert.equal(restored.nodeCount, 10000);
+      assert.ok(Math.abs(restored.zoom - 3.6) < 0.01, "Must restore the parent camera");
+      await page.evaluate(() => app.fit());
+      await page.waitForTimeout(750);
+    }
     await page.waitForTimeout(250);
     console.log(browser.version(), "tree, import, independent mounts, drag and cancel passed");
     if (process.argv.includes("--trace")) {

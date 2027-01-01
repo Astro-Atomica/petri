@@ -36,9 +36,13 @@ export interface Model {
   directed: boolean;
   kind: "graph" | "tree";
 }
+export type Shading = "auto" | "flat" | "center" | "edge";
+export type Theme = "classic" | "blood" | "shaded" | "glow";
 export type View = "cells" | "links";
 export interface State {
   view: View;
+  theme: Theme;
+  shading: Shading;
   selected: Id | null;
   scope: Id | null;
   path: Id[];
@@ -51,6 +55,8 @@ export interface State {
 export interface Options {
   data?: Input;
   view?: View;
+  theme?: Theme;
+  shading?: Shading;
   ariaLabel?: string;
   animate?: boolean;
   semanticZoom?: boolean;
@@ -65,6 +71,8 @@ export interface Viewer {
   openBranch(id: Id | null): boolean;
   up(): boolean;
   setView(mode: View): void;
+  setTheme(theme: Theme): void;
+  setShading(shading: Shading): void;
   focus(id: Id | null): void;
   search(text: string): Id[];
   toggle(id: Id): boolean;

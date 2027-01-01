@@ -21,7 +21,8 @@ function createScene(data, collapsed, math, options) {
   const byId = new Map();
   const points = visible.map((node, i) => {
     const index = groups.get(node.group ?? 0);
-    const color = options.color?.(node) ?? node.color ?? colors[index % colors.length];
+    const customColor = options.color?.(node) ?? node.color;
+    const color = customColor ?? colors[index % colors.length];
     check(
       typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color),
       "Expected #rrggbb color at " + node.id,
@@ -30,7 +31,8 @@ function createScene(data, collapsed, math, options) {
       node,
       i,
       world: coords[i],
-      palette: palette(color),
+      groupIndex: index,
+      customColor,
       petals: 4 + (index % 6),
       neighbors: new Set(),
       degree: 0,
@@ -99,6 +101,23 @@ export function createPetri(host, options = {}) {
   function request() {
     if (!frame && !disposed) frame = requestAnimationFrame(draw);
   }
+  let theme = options.theme ?? "classic",
+    shading = options.shading ?? "auto";
+  function setShading(value) {
+    check(["auto", "flat", "center", "edge"].includes(value), "Unknown shading " + value);
+    shading = value;
+    if (scene) notify();
+  }
+  setShading(shading);
+  function setTheme(value) {
+    check(Object.hasOwn(themes, value), "Unknown theme " + value);
+    theme = value;
+    if (scene) {
+      applyTheme(scene, theme);
+      notify();
+    }
+  }
+  setTheme(theme);
   function notify() {
     request();
     options.onChange?.(getState());
@@ -106,6 +125,8 @@ export function createPetri(host, options = {}) {
   function getState() {
     return {
       view,
+      theme,
+      shading,
       selected: chosen,
       scope,
       path: [...trail],
@@ -134,11 +155,15 @@ export function createPetri(host, options = {}) {
     data = next;
     collapsed = folds;
     scene = prepared;
+    applyTheme(scene, theme);
     base = math.bounds(scene.points);
     goal = { x: base.x, y: base.y, z: 1 };
     camera = { ...goal };
     if (!scene.byId.has(chosen)) chosen = null;
   }
+  // Preserve the parent camera across drill-downs, including off-center views.
+  const returnViews = new Map();
+  let transition = null;
   function setData(input) {
     const next = normalize(input),
       folds = new Set();
@@ -146,6 +171,8 @@ export function createPetri(host, options = {}) {
     chosen = null;
     matches = null;
     query = "";
+    transition = null;
+    returnViews.clear();
     scope = null;
     trail = [];
     rootScene = null;
@@ -188,12 +215,36 @@ export function createPetri(host, options = {}) {
       : rootScene;
     if (scope === null) rootScene = scene;
     const goingUp = scope !== null && (id === null || trail.includes(id));
+    if (!goingUp) returnViews.set(scope, { ...camera });
+    const restored = goingUp ? returnViews.get(id) : null;
+    if (motion && w && h) {
+      const snapshot = document.createElement("canvas");
+      snapshot.width = canvas.width;
+      snapshot.height = canvas.height;
+      snapshot.getContext("2d").drawImage(canvas, 0, 0);
+      const origin = scene.byId.get(goingUp ? scope : id);
+      transition = {
+        snapshot,
+        start: performance.now(),
+        goingUp,
+        x: origin?.x ?? w / 2,
+        y: origin?.y ?? h / 2,
+      };
+    }
+    // Group colors refer to the whole data set, not local discovery order.
+    if (entry)
+      for (const p of prepared.points)
+        p.groupIndex = overview.byId.get(p.node.id)?.groupIndex ?? p.groupIndex;
     trail = entry ? entry.path.map((n) => n.id) : [];
     scope = id;
     chosen = null;
     replace(data, collapsed, prepared);
     if (id === null) rootScene = null;
-    if (motion) camera.z = goingUp ? 1.5 : 0.55;
+    if (restored) {
+      camera = { ...restored };
+      goal = { ...restored };
+    }
+    if (motion) camera.z *= goingUp ? 1.22 : 0.58;
     notify();
     options.onSelect?.(null);
     return true;
@@ -239,20 +290,29 @@ export function createPetri(host, options = {}) {
     view = mode;
     notify();
   }
-  function zoom(factor, target = chosen) {
+  function zoom(factor, target = chosen, anchor = null) {
     check(Number.isFinite(factor) && factor > 0, "Expected positive zoom");
     const next = Math.max(0.15, Math.min(32, goal.z * factor));
     if (options.semanticZoom !== false) {
       const step = math.zoomStep(goal.z, next);
       if (step < 0 && up()) return;
-      if (step > 0 && target !== null && target !== scope && openBranch(target)) return;
-      if (target !== null && target !== scope && factor > 1) {
+      const threshold = anchor && scene.points.length > 1200 ? 5 : 1.45;
+      if (step > 0 && next >= threshold && target !== null && target !== scope && openBranch(target))
+        return;
+      if (!anchor && target !== null && target !== scope && factor > 1) {
         const p = scene.byId.get(target);
         if (p) {
           goal.x = p.world.x;
           goal.y = p.world.y;
         }
       }
+    }
+    if (anchor && w && h) {
+      // Project the point beneath the cursor back through the lens. Recompute
+      // from the actually displayed frame, even during a trackpad burst.
+      const delta = 1 - camera.z / next;
+      goal.x = camera.x + (inverse(anchor.x / w - 0.5) * delta) / projection.sx;
+      goal.y = camera.y + (inverse(anchor.y / h - 0.5) * delta) / projection.sy;
     }
     goal.z = next;
     notify();
@@ -273,6 +333,25 @@ export function createPetri(host, options = {}) {
     return math.unproject(t, projection.bend);
   }
   function draw(now) {
+    renderScene(now);
+    if (!transition) return;
+    const { start, goingUp, x, y, snapshot } = transition;
+    const t = Math.min(1, Math.max(0, (now - start) / 360));
+    if (t === 1) {
+      transition = null;
+      return;
+    }
+    const ease = t * t * (3 - 2 * t),
+      scale = 1 + (goingUp ? 0 : 0.65) * ease;
+    g.save();
+    g.globalAlpha = 1 - ease;
+    g.translate(x, y);
+    g.scale(scale, scale);
+    g.drawImage(snapshot, -x, -y, w, h);
+    g.restore();
+    request();
+  }
+  function renderScene(now) {
     frame = 0;
     if (!w || !h) return;
     projection = math.advance(
@@ -287,7 +366,7 @@ export function createPetri(host, options = {}) {
     );
     last = now;
     if (projection.moving) request();
-    g.fillStyle = ink;
+    g.fillStyle = theme === "blood" ? "#11090e" : theme === "glow" ? "#141322" : ink;
     g.fillRect(0, 0, w, h);
     if (!scene.points.length) {
       g.fillStyle = paper;
@@ -316,6 +395,7 @@ export function createPetri(host, options = {}) {
         p.labelWidth = vertices[k + 3];
       }
     }
+    scene.shading = shading === "auto" ? (theme === "classic" ? "flat" : "edge") : shading;
     scene.chosen = chosen;
     scene.matches = matches;
     const large = scene.points.length > 1200;
@@ -338,6 +418,7 @@ export function createPetri(host, options = {}) {
       if (large) denseLinks(g, scene, w, h, camera.z);
       else paintLinks(g, scene, w, h);
     }
+    if (theme === "glow") grain(g, w, h);
   }
   function mouse(event) {
     const rect = canvas.getBoundingClientRect();
@@ -398,7 +479,8 @@ export function createPetri(host, options = {}) {
   listen("contextmenu", (e) => e.preventDefault());
   listen("pointercancel", cancelDrag);
   listen("lostpointercapture", cancelDrag);
-  let wheelLock = 0;
+  let wheelLock = 0,
+    lastDirection = 0;
   listen("dblclick", (e) => {
     if (options.semanticZoom === false) return;
     const p = hit(mouse(e));
@@ -406,11 +488,20 @@ export function createPetri(host, options = {}) {
   });
   listen("wheel", (e) => {
     e.preventDefault();
-    if (drag || performance.now() < wheelLock) return;
+    if (drag || !e.deltaY) return;
+    if (performance.now() < wheelLock && Math.sign(e.deltaY) === lastDirection) return;
     const before = scope,
       delta = e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? h : 1);
-    zoom(Math.exp(-0.002 * Math.max(-300, Math.min(300, delta))), hit(mouse(e))?.node.id ?? chosen);
-    if (before !== scope) wheelLock = performance.now() + 220;
+    const anchor = mouse(e);
+    zoom(
+      Math.exp(-0.002 * Math.max(-300, Math.min(300, delta))),
+      hit(anchor)?.node.id ?? chosen,
+      anchor,
+    );
+    if (before !== scope) {
+      wheelLock = performance.now() + 180;
+      lastDirection = Math.sign(delta);
+    }
   });
   listen("keydown", (e) => {
     if (e.key === "Escape") {
@@ -442,6 +533,8 @@ export function createPetri(host, options = {}) {
     openBranch,
     up,
     setView,
+    setTheme,
+    setShading,
     focus,
     search,
     toggle,

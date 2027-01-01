@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-14 -14 128 128" role="img" aria-label="Petri center">
+  <defs>
+    <radialGradient id="s1" cx=".5" cy=".5" r=".61"><stop offset="0" stop-color="#eeffeb"/><stop offset="0.5" stop-color="#82ffe5"/><stop offset="1" stop-color="#29acae"/></radialGradient>
+    <radialGradient id="s2" cx=".5" cy=".5" r=".61"><stop offset="0" stop-color="#d7fff7"/><stop offset="0.5" stop-color="#42f5c0"/><stop offset="1" stop-color="#1395a9"/></radialGradient>
+    <radialGradient id="s3" cx=".5" cy=".5" r=".61"><stop offset="0" stop-color="#7fffea"/><stop offset="0.5" stop-color="#0dc5bd"/><stop offset="1" stop-color="#2859ab"/></radialGradient>
+    <radialGradient id="s4" cx=".5" cy=".5" r=".61"><stop offset="0" stop-color="#67fff2"/><stop offset="0.5" stop-color="#46b9ff"/><stop offset="1" stop-color="#3155bb"/></radialGradient>
+    <g id="mark">
+      <path fill="url(#s1)" d="M10 36V22Q10 6 26 6H47L40 26Q34 27 32 32L29 42Z"/>
+      <path fill="url(#s2)" d="M52 6H60Q85 6 90 29L68 35Q65 25 55 25H45Z"/>
+      <path fill="url(#s3)" d="M91 34Q93 68 59 69H45L35 51H55Q66 51 69 40Z"/>
+      <path fill="url(#s4)" d="M10 41L28 47L39 68L32 84Q28 95 16 95Q10 95 10 89Z"/>
+    </g>
+  </defs>
+  <rect x="-14" y="-14" width="128" height="128" rx="27" fill="#07141d"/>
+  <use href="#mark"/>
+</svg>

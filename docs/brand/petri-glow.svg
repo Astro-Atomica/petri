@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-14 -14 128 128" role="img" aria-label="Petri glow">
+  <defs>
+    <linearGradient id="s1" x2=".75" y2="1"><stop offset="0" stop-color="#fffdd4"/><stop offset="0.5" stop-color="#ffac39"/><stop offset="1" stop-color="#ff3060"/></linearGradient>
+    <linearGradient id="s2" x2=".75" y2="1"><stop offset="0" stop-color="#ffce85"/><stop offset="0.5" stop-color="#ff5d87"/><stop offset="1" stop-color="#ab47fe"/></linearGradient>
+    <linearGradient id="s3" x2=".75" y2="1"><stop offset="0" stop-color="#ff96be"/><stop offset="0.5" stop-color="#8b43ff"/><stop offset="1" stop-color="#2731ff"/></linearGradient>
+    <linearGradient id="s4" x2=".75" y2="1"><stop offset="0" stop-color="#a9fcff"/><stop offset="0.5" stop-color="#389eff"/><stop offset="1" stop-color="#9435fd"/></linearGradient>
+    <filter id="halo" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="2" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+    <clipPath id="tile"><rect x="-14" y="-14" width="128" height="128" rx="27"/></clipPath>
+    <g id="mark">
+      <path fill="url(#s1)" d="M10 36V22Q10 6 26 6H47L40 26Q34 27 32 32L29 42Z"/>
+      <path fill="url(#s2)" d="M52 6H60Q85 6 90 29L68 35Q65 25 55 25H45Z"/>
+      <path fill="url(#s3)" d="M91 34Q93 68 59 69H45L35 51H55Q66 51 69 40Z"/>
+      <path fill="url(#s4)" d="M10 41L28 47L39 68L32 84Q28 95 16 95Q10 95 10 89Z"/>
+    </g>
+  </defs>
+  <rect x="-14" y="-14" width="128" height="128" rx="27" fill="#191827"/>
+  <use href="#mark" filter="url(#halo)" opacity=".72"/>
+  <use href="#mark"/>
+  <g clip-path="url(#tile)"><rect x="-14" y="-14" width="128" height="128" filter="url(#grain)" opacity=".22"/></g>
+</svg>

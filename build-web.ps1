@@ -33,6 +33,10 @@ try {
   }
   $explorer=[IO.File]::ReadAllText("$PSScriptRoot/examples/index.html").Replace("// PETRI_MODULE",$module)
   $explorer=$explorer.Replace("// EXPLORER",[IO.File]::ReadAllText("$PSScriptRoot/examples/explorer.js"))
+  $mark=[IO.File]::ReadAllText("$PSScriptRoot/docs/brand/petri.svg")
+  $icon="data:image/svg+xml;base64,"+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($mark))
+  $html=$html.Replace("<!-- PETRI_MARK -->",$mark).Replace("PETRI_ICON",$icon)
+  $explorer=$explorer.Replace("<!-- PETRI_MARK -->",$mark).Replace("PETRI_ICON",$icon)
   foreach ($notice in 'LICENSE','licenses/LICENSE','licenses/THIRD-PARTY-NOTICES.md','licenses/UNICODE-LICENSE.txt') {
     $text=[IO.File]::ReadAllText("$PSScriptRoot/$notice")
     if ($text.Contains('-->')) { throw "Unsafe comment delimiter in $notice" }

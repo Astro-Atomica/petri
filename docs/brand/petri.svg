@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Petri">
+  <path fill="var(--p1,#aaffd8)" d="M10 36V22Q10 6 26 6H47L40 26Q34 27 32 32L29 42Z"/>
+  <path fill="var(--p2,#00ed94)" d="M52 6H60Q85 6 90 29L68 35Q65 25 55 25H45Z"/>
+  <path fill="var(--p3,#00c987)" d="M91 34Q93 68 59 69H45L35 51H55Q66 51 69 40Z"/>
+  <path fill="var(--p4,#36ffaf)" d="M10 41L28 47L39 68L32 84Q28 95 16 95Q10 95 10 89Z"/>
+</svg>

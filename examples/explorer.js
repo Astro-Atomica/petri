@@ -49,11 +49,15 @@ const botanical = {
 function starChart() {
   const nodes = [],
     edges = [];
+  // Keep the layout and topology fixed. A seeded palette breaks up the
+  // rectangular traversal regions without flickering on reload.
+  let seed = 731;
   for (let id = 0; id < 10000; id++) {
     const sector = Math.floor(id / 100),
       local = id % 100;
     const label = "R" + String(sector).padStart(2, "0") + " · " + String(local).padStart(2, "0");
-    nodes.push({ id, label, group: sector % 7, emphasis: local === 0 });
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    nodes.push({ id, label, group: seed % 7, sector, emphasis: local === 0 });
     if (id > 0)
       edges.push({ source: local ? id - local + Math.floor((local - 1) / 3) : id - 100, target: id });
     if (local % 4 === 3) edges.push({ source: id, target: id - local + ((local * 37 + 5) % 100) });
@@ -305,4 +309,27 @@ el("directory").onchange = (e) => {
 if (location.hash === "#10k") {
   el("sample").value = "large";
   el("sample").dispatchEvent(new Event("change"));
+}
+
+let explicitShading = false;
+function chooseTheme(theme) {
+  viewer.setTheme(theme);
+  if (!explicitShading) el("shading").value = theme === "classic" ? "flat" : "edge";
+  viewer.setShading(el("shading").value);
+  document.body.dataset.theme = theme;
+  el("theme").value = theme;
+}
+el("theme").onchange = (e) => chooseTheme(e.target.value);
+const initialTheme = new URLSearchParams(location.search).get("theme");
+chooseTheme(Object.hasOwn(themes, initialTheme) ? initialTheme : "classic");
+
+el("shading").onchange = (e) => {
+  explicitShading = true;
+  viewer.setShading(e.target.value);
+};
+const initialShading = new URLSearchParams(location.search).get("shading");
+if (["flat", "center", "edge"].includes(initialShading)) {
+  explicitShading = true;
+  el("shading").value = initialShading;
+  viewer.setShading(initialShading);
 }

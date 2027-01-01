@@ -95,6 +95,8 @@ See [TypeScript declarations](toolkit/petri.d.mts) and the [explorer source](exa
 | `layout(input)` | Return a deterministic Map from ID to world-space point. Works in Node.js without a DOM. |
 | `createPetri(host, options)` | Append a responsive canvas to a sized element. Each instance owns its own memory and listeners. |
 
+Choose **Classic**, **Blood**, **Shaded** or **Afterglow** in the explorer. The surface control switches between flat color, a circular highlight at each site and directional edge shading. Try `?theme=glow&shading=center#10k` for the large map. Wheel zoom follows the cursor and waits until 5× on maps with over 1,200 visible nodes before entering a branch. Going back restores the parent camera.
+
 Options include `data`, `view` (default `"cells"`), `ariaLabel`, `animate` (respects reduced motion by default), `color(node)` and `position(node)`. Supply distinct finite `{x, y}` points via `position` to use your own layout. `onSelect(nodeOrNull)` reports focus actions, `onMove(node, point)` reports completed drags, and `onChange(state)` reports the initial state and subsequent view, filter, fold, zoom or selection changes.
 
 | Viewer method | Behavior |
@@ -105,6 +107,7 @@ Options include `data`, `view` (default `"cells"`), `ariaLabel`, `animate` (resp
 | `search(text)` | Highlight matching labels and return an array of IDs. An empty string clears the filter. |
 | `openBranch(id)`, `up()` | Open a neighborhood or go up one level. Both return whether the scope changed. Pass `null` to restore the overview. |
 | `toggle(id)` | Fold or unfold a tree branch and recompute the visible layout. Returns whether it is folded. |
+| `setTheme(theme)`, `setShading(shading)` | Also accepted as options. Themes are `classic` (default), `blood`, `shaded` and `glow`. Shading is `auto` (default), `flat`, `center` or `edge`. |
 | `fit()`, `zoom(factor)` | Frame current positions or multiply zoom. A zoom-in reaching 145% opens the selected branch. Set `semanticZoom: false` for purely geometric zoom. |
 | `getState()`, `getPositions()` | Read the current `scope`, breadcrumb ID `path` and view state, or copy visible positions as a Map. Capture moves before replacing or folding data to persist them. |
 | `destroy()` | Disconnect observers and listeners, cancel rendering and remove this canvas. |

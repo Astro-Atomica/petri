@@ -17,11 +17,12 @@ precision highp int;
 flat in vec2 center;
 flat in int id;
 uniform float depthScale;
+uniform bool radial;
 out vec4 color;
 void main(){
   vec2 d=gl_FragCoord.xy-center;
   gl_FragDepth=length(d)*depthScale;
-  color=vec4(float(id&255),float((id>>8)&255),float(id>>16),255.)/255.;
+  color=vec4(float(id&255),float((id>>8)&255),float(id>>16),clamp(128.+(radial?128.-length(d)*depthScale*43000.:(d.y-d.x)*depthScale*14500.),0.,255.))/255.;
 }`;
 const screenVertex = `#version 300 es
 void main(){
@@ -32,12 +33,22 @@ precision highp float;
 precision highp int;
 uniform sampler2D ids;
 uniform sampler2D colors;
+uniform int style;
 out vec4 color;
 void main(){
  ivec2 p=ivec2(gl_FragCoord.xy), end=textureSize(ids,0)-1;
- vec3 code=texelFetch(ids,p,0).rgb;
+ vec4 sampleId=texelFetch(ids,p,0);
+ vec3 code=sampleId.rgb;
  ivec3 bytes=ivec3(round(code*255.));
  vec3 rgb=texelFetch(colors,ivec2(bytes.x,bytes.y+bytes.z*256),0).rgb;
+ if(style>0){
+   float light=sampleId.a-.5;
+   rgb=rgb*(.92+.89*light)+vec3(.09)*max(0.,light);
+   if(style==2){
+     float noise=fract(52.982*fract(dot(vec2(p),vec2(.06711056,.00583715))))-.5;
+     rgb+=noise*.085+vec3(.055,.026,.11)*(.5+light);
+   }
+ }
  bool a=texelFetch(ids,min(p+ivec2(1,0),end),0).rgb!=code;
  bool b=texelFetch(ids,min(p+ivec2(0,1),end),0).rgb!=code;
  bool c=texelFetch(ids,max(p-ivec2(1,0),ivec2(0)),0).rgb!=code;
@@ -70,6 +81,8 @@ function denseRenderer() {
     screen = program(screenVertex, screenFragment);
   const size = gl.getUniformLocation(cells, "size"),
     depthScale = gl.getUniformLocation(cells, "depthScale");
+  const radial = gl.getUniformLocation(cells, "radial");
+  const style = gl.getUniformLocation(screen, "style");
   gl.useProgram(screen);
   gl.uniform1i(gl.getUniformLocation(screen, "colors"), 1);
   const buffer = gl.createBuffer();
@@ -142,6 +155,7 @@ function denseRenderer() {
     gl.useProgram(cells);
     gl.enable(gl.DEPTH_TEST);
     gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.uniform1i(radial, scene.shading === "center" ? 1 : 0);
     gl.uniform2f(size, w, h);
     gl.uniform1f(depthScale, 0.58 / Math.hypot(w, h));
     gl.bindVertexArray(vao);
@@ -151,6 +165,7 @@ function denseRenderer() {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.disable(gl.DEPTH_TEST);
     gl.useProgram(screen);
+    gl.uniform1i(style, scene.shading === "flat" ? 0 : scene.theme === "glow" ? 2 : 1);
     gl.activeTexture(gl.TEXTURE1);
     gl.texImage2D(
       gl.TEXTURE_2D,

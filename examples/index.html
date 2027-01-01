@@ -354,24 +354,77 @@
       #enter {
         margin-top: 12px;
       }
+      body[data-theme="blood"] {
+        --bg: #11090e;
+        --green: #ff5866;
+        --line: #47202c;
+        --p1: #ffb398;
+        --p2: #ff475b;
+        --p3: #ca143f;
+        --p4: #ff2346;
+      }
+      body[data-theme="shaded"] {
+        --bg: #071619;
+        --green: #63f5d9;
+        --line: #234345;
+        --p1: #caffef;
+        --p2: #45edcd;
+        --p3: #00a597;
+        --p4: #4ec4ff;
+      }
+      body[data-theme="glow"] {
+        --bg: #131322;
+        --green: #d3baff;
+        --line: #36334d;
+        --p1: #ffcf7e;
+        --p2: #ff78a8;
+        --p3: #9365ff;
+        --p4: #61caff;
+      }
+      body[data-theme="glow"] .brand svg {
+        filter: drop-shadow(0 0 7px #aa79ff80);
+      }
+      body:not([data-theme="classic"]) .pair button[aria-pressed="true"] {
+        background: color-mix(in srgb, var(--green) 14%, var(--bg));
+      }
+      body:not([data-theme="classic"]) .primary:hover {
+        background: var(--green);
+        filter: brightness(1.15);
+      }
+      @media (max-width: 1220px) {
+        header {
+          gap: 6px;
+          padding: 9px;
+        }
+        .brand {
+          margin: 0;
+        }
+        header button,
+        header select {
+          padding: 0 8px;
+        }
+        .search input {
+          width: 130px;
+        }
+      }
+      @media (max-width: 760px) {
+        #theme,
+        #shading {
+          order: 3;
+        }
+        .search {
+          min-width: 116px;
+        }
+        .search input {
+          width: 100%;
+        }
+      }
     </style>
+    <link rel="icon" href="PETRI_ICON" />
   </head>
   <body>
     <header>
-      <div class="brand">
-        <svg viewBox="0 0 40 40" aria-hidden="true">
-          <defs><ellipse id="ray" cx="20" cy="8" rx="2.8" ry="8" transform="rotate(26 20 8)" /></defs>
-          <use href="#ray" />
-          <use href="#ray" transform="rotate(45 20 20)" />
-          <use href="#ray" transform="rotate(90 20 20)" />
-          <use href="#ray" transform="rotate(135 20 20)" />
-          <use href="#ray" transform="rotate(180 20 20)" />
-          <use href="#ray" transform="rotate(225 20 20)" />
-          <use href="#ray" transform="rotate(270 20 20)" />
-          <use href="#ray" transform="rotate(315 20 20)" />
-          <circle cx="20" cy="20" r="3.5" /></svg
-        >Petri
-      </div>
+      <div class="brand"><!-- PETRI_MARK -->Petri</div>
       <select aria-label="Dataset" id="sample">
         <option value="graph">Orbital network</option>
         <option value="tree">Botanical tree</option>
@@ -394,6 +447,17 @@
           >Links
         </button>
       </div>
+      <select id="theme" aria-label="Visual theme">
+        <option value="classic">Classic</option>
+        <option value="blood">Blood</option>
+        <option value="shaded">Shaded</option>
+        <option value="glow">Afterglow</option>
+      </select>
+      <select id="shading" aria-label="Cell shading">
+        <option value="flat">Flat</option>
+        <option value="center">Center circle</option>
+        <option value="edge">Edge shaded</option>
+      </select>
       <label class="search"
         ><svg viewBox="0 0 24 24">
           <circle cx="10" cy="10" r="7" />

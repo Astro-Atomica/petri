@@ -26,11 +26,16 @@ pub fn fit_view(mut xy:[f64]) {
 @export("petri_camera")
 pub fn advance_camera(mut state:[f64],dt:f64,cells:u32,n:u32) -> u32 {
  let blend=if dt<0.0 {1.0} else {1.0-std.f64.exp(-dt/85.0)}
+ // Interpolate translation in projected space. For a fixed cursor anchor,
+ // (anchor-eye)*zoom must stay constant throughout a wheel gesture.
+ let zoom=state[2]+(state[5]-state[2])*blend
+ let pan=blend*state[5]/zoom
  let moving=0u32
  for i in 0u64..3 {
    let tolerance=if i==2 {0.0001} else {state[6+i]*0.0001/state[5]}
    let target=state[3+i]
-   state[i]+=(target-state[i])*blend
+   let step=if i==2 {blend} else {pan}
+   state[i]+=(target-state[i])*step
    let diff=state[i]-target
    if diff<=tolerance && diff>= -tolerance {state[i]=target} else {moving=1}
  }
