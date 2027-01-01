@@ -6,7 +6,9 @@ Explore graphs and trees in the browser. Pick a node in **Cells** to expand its 
 
 Petri runs offline in one HTML file. You can also embed it as a dependency-free ES module with TypeScript declarations. Blood compiles the layout engine to WebAssembly. Canvas 2D draws the interface, and WebGL 2 accelerates large cell maps.
 
-![Petri cell map of an orbital network](docs/toolkit.png)
+[![Petri teaser showing 10,000 nodes, a zoom into Earth and a switch from links to cells](docs/teaser.webp)](https://astro-atomica.github.io/petri/Petri-X.mp4)
+
+[Watch the 13-second teaser at 60 FPS](https://astro-atomica.github.io/petri/Petri-X.mp4) · Edited with [Bloodshot](https://github.com/anomalyco/bloodshot)
 
 ## Explore 10,000 nodes
 
