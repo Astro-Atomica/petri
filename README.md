@@ -1,14 +1,14 @@
 # Petri
 
-[**Explore Petri live**](https://astro-atomica.github.io/petri/) · [10,000-node demo](https://astro-atomica.github.io/petri/#10k) · [Watch the walkthrough](https://github.com/Astro-Atomica/petri/releases/download/v0.3.0/Petri-demo.mp4) · [Download the offline explorer](https://github.com/Astro-Atomica/petri/releases/download/v0.3.0/Petri-Toolkit.html)
+[**Explore Petri live**](https://astro-atomica.github.io/petri/) · [10,000-node demo](https://astro-atomica.github.io/petri/#10k) · [Watch Pulse](https://astro-atomica.github.io/petri/Petri-X.mp4?v=pulse) · [Download the offline explorer](https://github.com/Astro-Atomica/petri/releases/download/v0.3.0/Petri-Toolkit.html)
 
 Explore graphs and trees in the browser. Pick a node in **Cells** to expand its neighborhood. Switch to **Links** to trace its connections. Both views share selection and node positions.
 
 Petri runs offline in one HTML file. You can also embed it as a dependency-free ES module with TypeScript declarations. Blood compiles the layout engine to WebAssembly. Canvas 2D draws the interface, and WebGL 2 accelerates large cell maps.
 
-[![Petri teaser showing 10,000 nodes, a zoom into Earth and a switch from links to cells](docs/teaser.webp)](https://astro-atomica.github.io/petri/Petri-X.mp4)
+[![Petri Pulse shows a treemap turning into cells, a folder opening and the 10,000-node benchmark](docs/teaser.webp)](https://astro-atomica.github.io/petri/Petri-X.mp4?v=pulse)
 
-[Watch the 13-second teaser at 60 FPS](https://astro-atomica.github.io/petri/Petri-X.mp4) · Edited with [Bloodshot](https://github.com/anomalyco/bloodshot)
+[Watch Pulse with sound (16 seconds, 60 FPS)](https://astro-atomica.github.io/petri/Petri-X.mp4?v=pulse) · [Watch the walkthrough](https://github.com/Astro-Atomica/petri/releases/download/v0.3.0/Petri-demo.mp4) · Edited with [Bloodshot](https://github.com/anomalyco/bloodshot)
 
 ## Explore 10,000 nodes
 
